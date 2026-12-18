@@ -1,8 +1,16 @@
-# StreamMagicDesktop
+#Cambridge Audio Stream Magic Desktop App
 
-An unofficial desktop / browser controller for Cambridge Audio StreamMagic streamers
-(built and tested against a **CXN100 SE**). Cambridge only ships StreamMagic for iOS and
-Android; this project fills the gap for Mac, Windows and the web.
+## What is it?
+An unofficial browser and desktop controller for Cambridge Audio Music Streamers and Streaming Amplifiers. 
+
+## Why?
+as of 2026, Cambridge only ships StreamMagic for iOS and Android platforms, however many of us work at a computer for a majority of the day.  The goal is to allow control of music streaming to the system from the desktop or the web. While many of the network streaming applications (Spotify, QOBuz, Tidal etc..) allow control in their native apps via various connect systems, the target for this is system control across all supported platforms.
+
+## Supported Systems
+This app should support any system that utilizes he StreamMagic Application for control.  However all testing was performed on a CXN100 SE.
+
+**Verified Support**
+- CXN100 SE
 
 | Path | What it is |
 |---|---|
@@ -13,4 +21,4 @@ Android; this project fills the gap for Mac, Windows and the web.
 
 View the spec: paste `openapi/streammagic.yaml` into <https://editor.swagger.io>.
 
-Not affiliated with or endorsed by Cambridge Audio.
+**This is a personal project and is not in any way affiliated with or endorsed by Cambridge Audio.**
