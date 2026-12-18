@@ -3,8 +3,8 @@
  *
  * The streamer reports no dBm. /system/network/wireless → `current.signal` is a 0-100
  * link-quality score (verified on a CXN100 SE, fw v142: 88-91, varies every second), and
- * /system/network/state has a coarse `signal_bars` (0-3). We show the score, an *estimated*
- * dBm using the common Linux mapping, and a 5-level rating.
+ * /system/network/state has a coarse `signal_bars` (0-3). We show the score as a percentage
+ * and a 5-level rating; we don't invent a dBm the device doesn't report.
  */
 
 export interface WirelessLink {
@@ -23,15 +23,8 @@ export interface SignalQuality {
   label: string;
   /** CSS colour for the lit bars. */
   color: string;
-  /** The streamer's 0-100 quality score, when known. */
+  /** The streamer's 0-100 signal score (shown as %), when known. */
   score?: number;
-  /** Estimated dBm from the score; always present it as an estimate. */
-  estDbm?: number;
-}
-
-/** Common Linux conversion of a 0-100 quality score: 100 → -40 dBm, 50 → -70, 0 → -100. */
-export function scoreToDbm(score: number): number {
-  return Math.round(-40 - (100 - Math.max(0, Math.min(100, score))) * 0.6);
 }
 
 const LEVELS: Record<SignalQuality['level'], { label: string; color: string }> = {
@@ -42,7 +35,7 @@ const LEVELS: Record<SignalQuality['level'], { label: string; color: string }> =
   1: { label: 'Poor – check network connection', color: '#e0453a' },
 };
 
-/** Score thresholds ≈ -50 / -60 / -67 / -75 dBm (−67 dBm is the usual floor for reliable streaming). */
+/** Rating thresholds on the 0-100 score. */
 export function levelFromScore(score: number): SignalQuality['level'] {
   if (score >= 83) return 5;
   if (score >= 67) return 4;
@@ -56,7 +49,7 @@ export function signalQuality(opts: { score?: number; bars?: number }): SignalQu
   const { score, bars } = opts;
   if (typeof score === 'number' && Number.isFinite(score)) {
     const level = levelFromScore(score);
-    return { level, ...LEVELS[level], score: Math.round(score), estDbm: scoreToDbm(score) };
+    return { level, ...LEVELS[level], score: Math.round(score) };
   }
   if (typeof bars === 'number') {
     const level = ([1, 2, 3, 4] as const)[Math.max(0, Math.min(3, Math.round(bars)))];

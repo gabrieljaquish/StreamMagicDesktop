@@ -409,7 +409,7 @@ function NetworkPane({ client, network }: { client: StreamMagicClient; network: 
       </div>
       {q?.score !== undefined && (
         <div className="muted small">
-          Signal {q.score} / 100 · <span title="Estimated from the streamer's 0–100 quality score; the streamer doesn't report dBm directly.">≈ {String(q.estDbm).replace("-", "\u2212")} dBm (est.)</span>
+          Signal strength {q.score}%
         </div>
       )}
       {details && <div className="muted small">{details}</div>}
@@ -423,7 +423,7 @@ function NetworkPane({ client, network }: { client: StreamMagicClient; network: 
 
 function SignalMeter({ q }: { q: SignalQuality }) {
   return (
-    <span className="signal" title={q.score !== undefined ? `Signal ${q.score}/100, about ${q.estDbm} dBm` : 'Signal strength'}
+    <span className="signal" title={q.score !== undefined ? `Signal strength ${q.score}%` : 'Signal strength'}
       aria-label={`Wi-Fi signal ${q.label}, ${q.level} of 5 bars`}>
       <span className="bars" aria-hidden>
         {[1, 2, 3, 4, 5].map((i) => (

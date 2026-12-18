@@ -557,8 +557,7 @@ paths:
         strong 2.4 GHz link), plus `frequency` (MHz), `encryption` (e.g. wpa2-ccmp), `bssid` and
         `original_bssid`. `available` is the last scan; its signal values are older and can differ
         from `current`. The unit reports no dBm, noise or SNR here, on /system/network/state
-        (`signal_bars` 0-3) or on the Cast info page (port 8008). Apps that want dBm can only estimate
-        it, e.g. dBm ≈ -40 - (100 - signal) × 0.6.
+        (`signal_bars` 0-3) or on the Cast info page (port 8008).
       x-verification: verified-read
       parameters:
         - name: scan
