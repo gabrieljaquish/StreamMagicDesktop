@@ -1,0 +1,22 @@
+/**
+ * Official service logos, used unaltered to label the matching source on the streamer.
+ * Each is shown in monochrome (white on dark, black on light) as its owner's guidelines ask.
+ * Sources and terms: see BRANDS.md in this folder. Sources without an entry here use our own icons.
+ */
+import spotifyIconWhite from './spotify/icon-white.svg';
+import spotifyIconBlack from './spotify/icon-black.svg';
+
+export interface BrandLogo {
+  /** Logo for dark backgrounds. */
+  dark: string;
+  /** Logo for light backgrounds. */
+  light: string;
+  /** "icon": shown above the text label. "full": icon + wordmark, replaces the label. */
+  kind: 'icon' | 'full';
+  /** Display height in px (Spotify: icon never below 21 px, full logo never below 70 px wide). */
+  height: number;
+}
+
+export const BRAND_LOGOS: Record<string, BrandLogo> = {
+  SPOTIFY: { dark: spotifyIconWhite, light: spotifyIconBlack, kind: 'icon', height: 22 },
+};

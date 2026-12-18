@@ -388,3 +388,10 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
   .st-head { font-size: 10px; letter-spacing: 0; text-transform: none; }
   .st-icon { display: none; }
 }
+
+/* Official service logos: shown unaltered in white (dark) or black (light); never tinted. */
+.brand-mark { display: inline-flex; align-items: center; }
+.brand-mark img { height: 100%; width: auto; display: block; }
+.brand-mark .on-light { display: none; }
+[data-theme="light"] .brand-mark .on-dark { display: none; }
+[data-theme="light"] .brand-mark .on-light { display: block; }
