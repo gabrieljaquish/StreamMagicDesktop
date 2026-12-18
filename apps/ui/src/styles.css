@@ -124,3 +124,13 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 .warn { color: #e0453a; }
 .connect .tagline { margin-top: -8px; }
 .about div + div { margin-top: 2px; }
+
+/* About panel */
+.about-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 50; }
+.about-panel { background: var(--panel, #1c1c1e); border-radius: 14px; padding: 24px 28px; max-width: 360px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+.about-panel img { border-radius: 16px; }
+.about-panel h2 { margin: 8px 0 2px; }
+.about-panel p { margin: 10px 0; }
+.about-panel button { margin-top: 6px; min-width: 90px; }
+.about-link { margin-left: 6px; }
+.about-panel a { color: var(--accent); }

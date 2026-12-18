@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { resolveArtUrl, formatQuality, signalQuality, describeBand, EQ_PRESETS, type WirelessLink, type SignalQuality, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@smd/smoip-client';
+import { resolveArtUrl, formatQuality, signalQuality, describeBand, EQ_PRESETS, type WirelessLink, type SignalQuality, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@streamsorcerer/smoip-client';
 import { useDevice, useRunner, useTick } from './useDevice';
 import { isTauri, discoverStreamers, pinnedDevice, type FoundStreamer } from './transport';
 import { useTray, TRAY_TITLE_KEY } from './tray';
 import { useSystemMedia } from './media';
+import { useAboutPanel, AboutPanel } from './About';
 
-const HOST_KEY = 'smd.host';
+const HOST_KEY = 'streamsorcerer.host';
 
 export function App() {
   const [host, setHost] = useState<string | null>(() => localStorage.getItem(HOST_KEY));
@@ -13,6 +14,7 @@ export function App() {
   const { run, toast } = useRunner();
   useTray(client, state, status === 'connected');
   useSystemMedia(client, state, host);
+  const about = useAboutPanel();
   // Keyboard: space play/pause, up/down volume, M mute (ignored while typing in a field).
   useEffect(() => {
     if (!client) return;
@@ -40,11 +42,12 @@ export function App() {
   const forget = () => { localStorage.removeItem(HOST_KEY); setHost(null); };
 
   if (!host || (!client) || (status === 'disconnected' && error)) {
-    return <ConnectScreen initial={host ?? ''} error={error} onConnect={connect} />;
+    return <>{about.open && <AboutPanel onClose={about.close} />}<ConnectScreen initial={host ?? ''} error={error} onConnect={connect} /></>;
   }
 
   return (
     <div className="app">
+      {about.open && <AboutPanel onClose={about.close} />}
       <header className="top">
         <div className="device">
           <span className={`dot ${status}`} title={status} />
@@ -368,7 +371,8 @@ function Settings({ client, state, run }: PanelProps) {
       <NetworkPane client={client} network={state.network} />
 
       <div className="about muted small">
-        <div>StreamSorcerer · {state.info?.model} · API {state.info?.api}</div>
+        <div>StreamSorcerer · {state.info?.model} · API {state.info?.api}
+          <button className="link about-link" onClick={() => window.dispatchEvent(new Event('streamsorcerer:about'))}>About</button></div>
         <div>Not affiliated with or endorsed by Cambridge Audio. StreamMagic is a trademark of Cambridge Audio.</div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { resolveArtUrl, type DeviceState, type StreamMagicClient } from '@smd/smoip-client';
+import { resolveArtUrl, type DeviceState, type StreamMagicClient } from '@streamsorcerer/smoip-client';
 import { isTauri } from './transport';
 
 /**

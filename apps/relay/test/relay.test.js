@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { createMockStreamer } from '@smd/mock-streamer/mock.js';
+import { createMockStreamer } from '@streamsorcerer/mock-streamer/mock.js';
 import { createRelay, isAllowedHost } from '../relay.js';
 
 test('host allow-list', () => {

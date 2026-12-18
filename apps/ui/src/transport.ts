@@ -1,4 +1,4 @@
-import { WebSocketTransport, type Transport, type TransportHandlers } from '@smd/smoip-client';
+import { WebSocketTransport, type Transport, type TransportHandlers } from '@streamsorcerer/smoip-client';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 

@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import type { DeviceState, StreamMagicClient } from '@smd/smoip-client';
-import { formatQuality } from '@smd/smoip-client';
+import type { DeviceState, StreamMagicClient } from '@streamsorcerer/smoip-client';
+import { formatQuality } from '@streamsorcerer/smoip-client';
 import { isTauri } from './transport';
 import trayIconUrl from './tray-icon.png?url';
 
 type Tray = import('@tauri-apps/api/tray').TrayIcon;
 
-export const TRAY_TITLE_KEY = 'smd.trayTitle';
+export const TRAY_TITLE_KEY = 'streamsorcerer.trayTitle';
 const MAX_TITLE = 32;
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -49,7 +49,7 @@ export function useTray(client: StreamMagicClient | null, state: DeviceState, co
     (async () => {
       const [{ TrayIcon }, { Image }] = await Promise.all([import('@tauri-apps/api/tray'), import('@tauri-apps/api/image')]);
       const bytes = new Uint8Array(await (await fetch(trayIconUrl)).arrayBuffer());
-      const tray = await TrayIcon.new({ id: 'smd-player', tooltip: 'StreamSorcerer', showMenuOnLeftClick: true });
+      const tray = await TrayIcon.new({ id: 'streamsorcerer-player', tooltip: 'StreamSorcerer', showMenuOnLeftClick: true });
       await tray.setIconTemplated(await Image.fromBytes(bytes));
       if (disposed) { await tray.close(); return; }
       trayRef.current = tray;
