@@ -269,6 +269,31 @@ the Roon Core has to approve the extension.
 * **Bonus:** stations saved as presets on the streamer carry `airable_radio_id`; these
   can be listed (`presets/list`) and searched locally with no network call.
 
+## Alternative: drive the service's own desktop app (Mac)
+
+Asked by Gabe 2026-12-18: instead of calling each service's API, control the Spotify /
+Qobuz / TIDAL app already running on the Mac, which is already connected to the streamer.
+
+* **Search through the local apps: not possible.** None of them expose search results to
+  other apps. Spotify's `spotify:search:<q>` link only opens its own search screen.
+* **Playback hand-off: yes, and it avoids most of the hard parts.**
+  * *Spotify:* the Mac app has an AppleScript dictionary:
+    `tell application "Spotify" to play track "spotify:album:<id>"`. If the app's Connect
+    target is already "Hi-Fi", the album plays on the streamer, with no Web API playback
+    call (hypothesis: test with E5). Search still needs the Web API.
+  * *TIDAL / Qobuz:* no AppleScript. We can open a result with a deep link
+    (`tidal://album/<id>`, `https://open.qobuz.com/album/<id>`), and the user presses play
+    in the app with TIDAL Connect / Qobuz Connect pointed at the streamer. Auto-pressing play
+    would need macOS UI scripting (Accessibility permission, breaks on app updates); not
+    recommended.
+* **Limits:** Mac desktop app only. Windows apps have no scripting, and the web app can't
+  reach local apps. Each service's app must be installed, signed in and pointed at the
+  streamer.
+* **Hybrid this suggests:** search with public APIs where they exist (Spotify, TIDAL
+  catalogue), play by hand-off to the local app when no direct play route exists. This
+  gives TIDAL a working "search, then play in TIDAL" path before the E3 capture. Qobuz
+  search stays blocked without an API key.
+
 ## Per-streamer support
 
 StreamSorcerer targets anything controlled by StreamMagic. Home Assistant's integration
