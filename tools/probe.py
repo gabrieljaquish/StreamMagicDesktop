@@ -120,6 +120,9 @@ def main() -> int:
         print(f"[js   ] {s} {url}")
     found.update(m.lstrip("/").removeprefix("smoip/") for m in SMOIP_RE.findall(html))
 
+    found = {p.removesuffix("/spec") for p in found}
+    # Never touch anything that could reboot or reset the unit, even via /spec.
+    found = {p for p in found if not re.search(r"factory|reset|restart|reboot|update", p)} | (found & set(KNOWN))
     new = sorted(p for p in found if p not in KNOWN and p not in SPEC_ONLY)
     for p in new:
         probe(p + "/spec", "admin")

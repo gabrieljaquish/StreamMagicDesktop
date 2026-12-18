@@ -1,16 +1,63 @@
-# StreamMagicDesktop
+# Cambridge Audio StreamMagic Desktop App
 
-An unofficial desktop / browser controller for Cambridge Audio StreamMagic streamers
-(built and tested against a **CXN100 SE**). Cambridge only ships StreamMagic for iOS and
-Android; this project fills the gap for Mac, Windows and the web.
+## What is it?
+An unofficial browser and desktop controller for Cambridge Audio Music Streamers and Streaming Amplifiers. 
+
+## Why?
+as of 2026, Cambridge only ships StreamMagic for iOS and Android platforms, however many of us work at a computer for a majority of the day.  The goal is to allow control of music streaming to the system from the desktop or the web. While many of the network streaming applications (Spotify, QOBuz, Tidal etc..) allow control in their native apps via various connect systems, the target for this is system control across all supported platforms.
+
+## Supported Systems
+This app should support any system that utilizes he StreamMagic Application for control.  However all testing was performed on a CXN100 SE.
+
+**Verified Support**
+- CXN100 SE
+
+
 
 | Path | What it is |
 |---|---|
-| [`docs/API-RESEARCH.md`](docs/API-RESEARCH.md) | What we know about the local API and where it came from |
+| [`docs/API-RESEARCH.md`](docs/API-RESEARCH.md) | What we know about the local device API |
 | [`openapi/streammagic.yaml`](openapi/streammagic.yaml) | OpenAPI 3.1 (Swagger) description of the local API |
 | [`tools/probe.py`](tools/probe.py) | Read-only script that maps the API on your own device |
 | [`docs/PLAN.md`](docs/PLAN.md) | Plan for verifying the API and building the app |
 
+## Quick start
+
+```sh
+npm install
+npm run build
+```
+
+**Desktop app (macOS / Windows)** — needs [Rust](https://rustup.rs) once:
+
+```sh
+npm run desktop:dev      # run it
+npm run desktop:build    # make a .dmg / .msi in apps/desktop/src-tauri/target/release/bundle
+```
+
+CI also builds a universal macOS `.dmg` and a Windows installer on every push (Actions → artifacts).
+The app is unsigned, so on macOS right-click → Open the first time, and allow Local Network access.
+
+**Browser version** — the relay serves the UI and forwards to the streamer:
+
+```sh
+npm run relay                                   # http://127.0.0.1:8787
+HOST=0.0.0.0 SMD_DEVICE=10.0.20.12 npm run relay   # serve the whole LAN, pinned to one streamer
+docker build -t streammagic-web . && docker run -d --network host -e SMD_DEVICE=10.0.20.12 streammagic-web
+```
+
+**No streamer handy?** `npm run mock` starts a fake device on `127.0.0.1:8080`; connect to that.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `packages/smoip-client` | Typed SMOIP client: WebSocket, live subscriptions, reconnect, heartbeat |
+| `apps/ui` | React UI shared by the desktop app and the browser version |
+| `apps/desktop` | Tauri 2 shell; talks to the streamer from Rust (`tauri-plugin-websocket`) |
+| `apps/relay` | Small Node server for the browser version (LAN-only allow-list) |
+| `tools/mock-streamer` | Fake device used by tests and for development |
+
 View the spec: paste `openapi/streammagic.yaml` into <https://editor.swagger.io>.
 
-Not affiliated with or endorsed by Cambridge Audio.
+**This is a personal project and is not in any way affiliated with or endorsed by Cambridge Audio.**

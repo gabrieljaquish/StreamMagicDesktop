@@ -1,0 +1,14 @@
+{
+  "name": "@smd/relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Serves the web UI and relays its WebSocket to a StreamMagic device on the LAN.",
+  "main": "relay.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "echo 'relay: nothing to build'",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

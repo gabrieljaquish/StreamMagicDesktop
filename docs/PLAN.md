@@ -4,7 +4,7 @@
 Done. See [API-RESEARCH.md](API-RESEARCH.md) and [`openapi/streammagic.yaml`](../openapi/streammagic.yaml).
 `aiostreammagic` is used as a **reference only**; nothing here depends on it.
 
-## Phase 2: Verify on our CXN100 SE (needs someone on the home LAN)
+## Phase 2: Verify on our CXN100 SE ✅ (reads); writes next
 1. Find the streamer's IP (StreamMagic app → Settings, or the router).
 2. Quick sanity check: `curl http://<ip>/smoip/system/info`
 3. Run the read-only probe: `python3 tools/probe.py <ip>`. It only sends GETs with no
@@ -17,7 +17,7 @@ Done. See [API-RESEARCH.md](API-RESEARCH.md) and [`openapi/streammagic.yaml`](..
    the phone's traffic (or the router's packet capture) shows every message in clear text.
    Decompiling the Android APK is a last resort.
 
-## Phase 3: Build the controller
+## Phase 3: Build the controller (MVP built on `feat/controller-mvp`)
 Recommended shape: **one TypeScript codebase, two shells.**
 
 * `packages/client`: small typed SMOIP client (WebSocket, subscriptions, auto-reconnect),
