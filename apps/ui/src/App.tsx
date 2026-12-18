@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { resolveArtUrl, formatQuality, EQ_PRESETS, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@smd/smoip-client';
+import { resolveArtUrl, formatQuality, signalQuality, describeBand, EQ_PRESETS, type WirelessLink, type SignalQuality, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@smd/smoip-client';
 import { useDevice, useRunner, useTick } from './useDevice';
 import { isTauri, discoverStreamers, pinnedDevice, type FoundStreamer } from './transport';
 import { useTray, TRAY_TITLE_KEY } from './tray';
@@ -364,12 +364,74 @@ function Settings({ client, state, run }: PanelProps) {
 
       {state.update?.update_available && <p className="notice">A firmware update is available. Install it from the StreamMagic app.</p>}
 
-      <div className="about muted small">
-        {state.info?.model} · API {state.info?.api}
-        {state.network?.ipv4 && <> · {state.network.ipv4} on {state.network.type === 'wifi' ? `Wi-Fi “${state.network.name}” (${state.network.signal_bars ?? '?'}/3 bars)` : 'Ethernet'}</>}
-        {state.network && !state.network.internet && <> · no internet</>}
-      </div>
+      <NetworkPane client={client} network={state.network} />
+
+      <div className="about muted small">{state.info?.model} · API {state.info?.api}</div>
     </div>
+  );
+}
+
+const SIGNAL_POLL_MS = 3000;
+const SIGNAL_SAMPLES = 4; // ~10 s of smoothing so the bars don't flicker
+
+function NetworkPane({ client, network }: { client: StreamMagicClient; network: DeviceState['network'] }) {
+  const wifi = network?.type === 'wifi';
+  const [link, setLink] = useState<WirelessLink>();
+  const [samples, setSamples] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (!wifi) return;
+    let alive = true;
+    const poll = async () => {
+      try {
+        const cur = await client.getWirelessLink();
+        if (!alive || !cur) return;
+        setLink(cur);
+        if (typeof cur.signal === 'number') setSamples((p) => [...p, cur.signal as number].slice(-SIGNAL_SAMPLES));
+      } catch { /* older firmware: fall back to signal_bars */ }
+    };
+    poll();
+    const t = setInterval(poll, SIGNAL_POLL_MS);
+    return () => { alive = false; clearInterval(t); };
+  }, [client, wifi]);
+
+  if (!network) return null;
+  const score = samples.length ? samples.reduce((a, b) => a + b, 0) / samples.length : undefined;
+  const q = wifi ? signalQuality({ score, bars: network.signal_bars }) : undefined;
+  const details = [describeBand(link?.frequency), link?.encryption && link.encryption.split('-')[0].toUpperCase(),
+    link?.bssid && `BSSID ${link.bssid}`].filter(Boolean).join(' · ');
+
+  return (
+    <section className="network">
+      <div className="net-row">
+        <span>{wifi ? <>Wi-Fi “{network.name}”</> : 'Ethernet'}</span>
+        {q && <SignalMeter q={q} />}
+      </div>
+      {q?.score !== undefined && (
+        <div className="muted small">
+          Signal {q.score} / 100 · <span title="Estimated from the streamer's 0–100 quality score; the streamer doesn't report dBm directly.">≈ {String(q.estDbm).replace("-", "\u2212")} dBm (est.)</span>
+        </div>
+      )}
+      {details && <div className="muted small">{details}</div>}
+      <div className="muted small">
+        {network.ipv4 ?? 'No IP address'}
+        {network.internet === false ? <span className="warn"> · No internet connection</span> : network.internet ? ' · Internet OK' : ''}
+      </div>
+    </section>
+  );
+}
+
+function SignalMeter({ q }: { q: SignalQuality }) {
+  return (
+    <span className="signal" title={q.score !== undefined ? `Signal ${q.score}/100, about ${q.estDbm} dBm` : 'Signal strength'}
+      aria-label={`Wi-Fi signal ${q.label}, ${q.level} of 5 bars`}>
+      <span className="bars" aria-hidden>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <i key={i} style={{ height: `${4 + i * 3}px`, background: i <= q.level ? q.color : undefined }} />
+        ))}
+      </span>
+      <span className="signal-label" style={{ color: q.level <= 2 ? q.color : undefined }}>{q.label}</span>
+    </span>
   );
 }
 

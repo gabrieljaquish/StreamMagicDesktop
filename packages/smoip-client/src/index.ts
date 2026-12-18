@@ -1,6 +1,7 @@
 export * from './types.js';
 export * from './transport.js';
 export * from './client.js';
+export * from './signal.js';
 
 import type { TrackMetadata, NowPlaying } from './types.js';
 

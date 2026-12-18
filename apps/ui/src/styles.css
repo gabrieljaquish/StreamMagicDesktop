@@ -113,3 +113,12 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
   .band input[type=range] { height: 100px; }
   .top .link { padding: 4px; }
 }
+
+/* Network / Wi-Fi signal */
+.network { display: flex; flex-direction: column; gap: 4px; }
+.net-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.signal { display: inline-flex; align-items: center; gap: 8px; }
+.signal .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 19px; }
+.signal .bars i { width: 5px; border-radius: 1px; background: var(--panel2); }
+.signal-label { font-size: 0.9em; font-weight: 600; }
+.warn { color: #e0453a; }

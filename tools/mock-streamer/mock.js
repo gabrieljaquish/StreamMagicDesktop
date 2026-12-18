@@ -33,6 +33,9 @@ export function createMockStreamer() {
       user_eq: { enabled: false, bands: [80, 120, 315, 800, 2000, 5000, 8000].map((freq, index) => ({ index, freq, gain: 0, q: index === 0 || index === 6 ? 0.8 : 1.24, filter: index === 0 ? 'LOWSHELF' : index === 6 ? 'HIGHSHELF' : 'PEAKING' })) } },
     '/zone/audio/output': { outputs: [] },
     '/system/network/state': { state: 'connected', type: 'wifi', name: 'Mock-IoT', ipv4: '127.0.0.1', internet: true, signal_bars: 3 },
+    // Shape seen on a CXN100 SE: `current.signal` is a 0-100 quality score (no dBm anywhere).
+    '/system/network/wireless': { current: { name: 'Mock-IoT', ssid: '4d6f636b2d496f54', signal: 89, frequency: 2437, encryption: 'wpa2-ccmp',
+      bssid: '02:00:00:00:00:01', original_bssid: '02:00:00:00:00:01' }, available: [], only24GHz: false, bandwidth20MHz: false },
     '/system/sleep_timer': { active: false, duration: 0, remaining: 0, volume_ramp: 0, update_interval: 0 },
     '/system/zones': { zones: [{ id: 'ZONE1', name: 'Zone1' }] },
     '/queue/info': { total: 0, id_array_token: 0 },

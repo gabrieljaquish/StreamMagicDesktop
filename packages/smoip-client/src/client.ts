@@ -3,6 +3,7 @@ import type {
   Envelope, Info, NowPlaying, PlayState, PresetList, Source, StandbyMode, Update, ZoneState,
 } from './types.js';
 import { EQ_PRESETS } from './types.js';
+import type { WirelessLink } from './signal.js';
 import type { Transport } from './transport.js';
 
 export const PATHS = {
@@ -22,6 +23,7 @@ export const PATHS = {
   recallPreset: '/zone/recall_preset',
   radio: '/stream/radio',
   networkState: '/system/network/state',
+  wireless: '/system/network/wireless',
   sleepTimer: '/system/sleep_timer',
 } as const;
 
@@ -332,6 +334,12 @@ export class StreamMagicClient {
     const params: Params = { source_id: sourceId };
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) params[k] = v;
     return this.request(PATHS.sources, params);
+  }
+
+  /** Current Wi-Fi link (`current` of /system/network/wireless): 0-100 signal, frequency, BSSID. Read-only; never scans. */
+  async getWirelessLink(): Promise<WirelessLink | undefined> {
+    const data = await this.request<{ current?: WirelessLink }>(PATHS.wireless);
+    return data?.current;
   }
 
   setDisplayBrightness(b: DisplayBrightness) { return this.request(PATHS.display, { brightness: b }); }

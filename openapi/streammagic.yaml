@@ -551,7 +551,14 @@ paths:
       tags: [System]
       operationId: wirelessScan
       summary: Current Wi-Fi link and nearby networks (scan=true rescans)
-      description: SSIDs are hex-encoded in `ssid`; `name` is the decoded SSID.
+      description: |
+        SSIDs are hex-encoded in `ssid`; `name` is the decoded SSID. `current` is the live link:
+        `signal` is a 0-100 link-quality score (not dBm; it changes about once a second, 88-91 on a
+        strong 2.4 GHz link), plus `frequency` (MHz), `encryption` (e.g. wpa2-ccmp), `bssid` and
+        `original_bssid`. `available` is the last scan; its signal values are older and can differ
+        from `current`. The unit reports no dBm, noise or SNR here, on /system/network/state
+        (`signal_bars` 0-3) or on the Cast info page (port 8008). Apps that want dBm can only estimate
+        it, e.g. dBm ≈ -40 - (100 - signal) × 0.6.
       x-verification: verified-read
       parameters:
         - name: scan
