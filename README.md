@@ -43,7 +43,7 @@ npm run desktop:dev      # run it
 npm run desktop:build    # make a .dmg / .msi in apps/desktop/src-tauri/target/release/bundle
 ```
 
-CI also builds a universal macOS `.dmg` and a Windows installer on every push (Actions → artifacts).
+CI builds a universal macOS `.dmg` and a Windows installer on every push to `main` and on `v*` tags (Actions → artifacts). Pull requests run the fast checks only; add the `build-installers` label to a PR, or use Actions → CI → Run workflow, to build installers for it.
 The app is unsigned, so on macOS right-click → Open the first time, and allow Local Network access.
 
 **Browser version** — the relay serves the UI and forwards to the streamer:
