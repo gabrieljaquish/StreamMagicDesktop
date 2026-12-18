@@ -394,7 +394,7 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .brand-mark img { height: 100%; width: auto; max-width: 100%; object-fit: contain; display: block; }
 /* A full logo (icon + wordmark) takes the place of both the icon and the label. */
 .rail-in .brand-mark.full { min-height: 43px; max-width: 100%; padding: 0 6px; }
-.rail-in .brand-mark.full img { height: auto; max-height: var(--logo-h); }
+.rail-in .brand-mark.full img { height: var(--logo-h); }
 .brand-mark .on-light { display: none; }
 [data-theme="light"] .brand-mark .on-dark { display: none; }
 [data-theme="light"] .brand-mark .on-light { display: block; }

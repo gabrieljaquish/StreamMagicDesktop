@@ -3,8 +3,8 @@
  * Each is shown in monochrome (white on dark, black on light) as its owner's guidelines ask.
  * Sources and terms: see BRANDS.md in this folder. Sources without an entry here use our own icons.
  */
-import spotifyIconWhite from './spotify/icon-white.svg';
-import spotifyIconBlack from './spotify/icon-black.svg';
+import spotifyFullWhite from './spotify/full-white.svg';
+import spotifyFullBlack from './spotify/full-black.svg';
 import tidalFullWhite from './tidal/full-white.png';
 import tidalFullBlack from './tidal/full-black.png';
 import qobuzFullWhite from './qobuz/full-white.png';
@@ -22,7 +22,7 @@ export interface BrandLogo {
 }
 
 export const BRAND_LOGOS: Record<string, BrandLogo> = {
-  SPOTIFY: { dark: spotifyIconWhite, light: spotifyIconBlack, kind: 'icon', height: 22 },
+  SPOTIFY: { dark: spotifyFullWhite, light: spotifyFullBlack, kind: 'full', height: 22 },
   TIDAL: { dark: tidalFullWhite, light: tidalFullBlack, kind: 'full', height: 15 },
   QOBUZ: { dark: qobuzFullWhite, light: qobuzFullBlack, kind: 'full', height: 32 },
 };
