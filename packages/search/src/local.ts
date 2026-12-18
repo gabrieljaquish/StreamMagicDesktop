@@ -12,12 +12,48 @@ const INDEX_RECHECK_MS = 3_000;
 
 interface IndexEntry { kind: ResultKind; text: string; result: SearchResult }
 
+/** One row of a folder in the media browser. */
+export interface BrowseEntry {
+  id: string;
+  title: string;
+  container: boolean;
+  /** Song, album, playlist, artist; undefined for a plain folder. */
+  kind?: ResultKind;
+  childCount?: number;
+  artUrl?: string;
+  /** How to play it, for songs, albums and playlists. */
+  result?: SearchResult;
+}
+
+export interface CatalogAlbum {
+  key: string;
+  title: string;
+  artist?: string;
+  artUrl?: string;
+  result: SearchResult;
+  /** The server's own album folder, when it has one. */
+  containerId?: string;
+  /** Built from tags: the tracks, in play order. */
+  tracks?: SearchResult[];
+}
+
+export interface CatalogArtist { key: string; name: string; songs: number }
+
+/** Everything on a server, by album, artist and song: the media browser's views. */
+export interface Catalog {
+  albums: CatalogAlbum[];
+  artists: CatalogArtist[];
+  songs: SearchResult[];
+  /** False when the library was too big to walk completely. */
+  complete: boolean;
+}
+
 export class UpnpSearchProvider implements SearchProvider {
   readonly id: string;
   readonly name: string;
   private cd: ContentDirectory;
   private caps?: Promise<string[]>;
-  private index?: { entries: IndexEntry[]; updateId: string; checkedAt: number; complete: boolean };
+  private index?: { entries: IndexEntry[]; catalog: Catalog; updateId: string; checkedAt: number; complete: boolean };
   private indexing?: Promise<void>;
 
   constructor(private net: Net, readonly device: UpnpDevice, readonly source: SourceId = 'local', name?: string) {
@@ -116,69 +152,109 @@ export class UpnpSearchProvider implements SearchProvider {
       }
     }
     const entries: IndexEntry[] = [];
+    const songs: { obj: DidlObject; result: SearchResult }[] = [];
+    const folderAlbums: CatalogAlbum[] = [];
     for (const { obj, kind } of objects) {
       const result = this.toResult(obj);
-      if (result) entries.push({ kind, result, text: [obj.title, obj.artist, kind !== 'album' ? obj.album : ''].filter(Boolean).join(' ') });
+      if (!result) continue;
+      entries.push({ kind, result, text: [obj.title, obj.artist, kind !== 'album' ? obj.album : ''].filter(Boolean).join(' ') });
+      if (kind === 'song' && obj.res?.url) songs.push({ obj, result });
+      if (kind === 'album') folderAlbums.push({ key: result.key, title: obj.title, artist: obj.artist, artUrl: obj.artUrl, result, containerId: obj.id });
     }
-    entries.push(...this.tagEntries(objects));
-    this.index = { entries, updateId, checkedAt: Date.now(), complete: !queue.length };
+    const tags = this.fromTags(objects, songs);
+    entries.push(...tags.albums.map((al) => ({ kind: 'album' as const, text: [al.title, al.artist].filter(Boolean).join(' '), result: al.result })));
+    entries.push(...tags.newArtists.map((ar) => ({ kind: 'artist' as const, text: ar.name, result: this.artistResult(ar) })));
+    const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+    const catalog: Catalog = {
+      albums: [...folderAlbums, ...tags.albums].sort((x, y) => byText(x.title, y.title)),
+      artists: tags.artists.sort((x, y) => byText(x.name, y.name)),
+      songs: songs
+        .sort((x, y) => byText(x.obj.artist ?? '', y.obj.artist ?? '') || byText(x.obj.album ?? '', y.obj.album ?? '')
+          || (x.obj.trackNumber ?? 0) - (y.obj.trackNumber ?? 0) || byText(x.obj.title, y.obj.title))
+        .map((x) => x.result),
+      complete: !queue.length,
+    };
+    this.index = { entries, catalog, updateId, checkedAt: Date.now(), complete: !queue.length };
+  }
+
+  private artistResult(a: CatalogArtist): SearchResult {
+    return { key: a.key, source: this.source, origin: this.name, kind: 'artist', title: a.name, subtitle: `${a.songs} ${a.songs === 1 ? 'song' : 'songs'}`, play: { type: 'none' } };
   }
 
   /**
-   * Albums and artists that exist only as track tags. A USB drive on the streamer is listed
-   * as plain folders of files, so without this a search for an album finds only its songs.
-   * Albums and artists the server already lists as folders are not repeated.
+   * Albums and artists from track tags. A USB drive on the streamer is listed as plain
+   * folders of files, so without this a search for an album finds only its songs. Albums and
+   * artists the server already lists as folders are not repeated in search.
    */
-  private tagEntries(objects: { obj: DidlObject; kind: ResultKind }[]): IndexEntry[] {
+  private fromTags(objects: { obj: DidlObject; kind: ResultKind }[], songs: { obj: DidlObject; result: SearchResult }[]) {
     const albumKey = (album: string, artist?: string) => `${normalize(album)}|${normalize(artist ?? '')}`;
     const haveAlbums = new Set(objects.filter((o) => o.kind === 'album').map((o) => albumKey(o.obj.title, o.obj.artist)));
-    const haveArtists = new Set(objects.filter((o) => o.kind === 'artist').map((o) => normalize(o.obj.title)));
-    const albums = new Map<string, DidlObject[]>();
+    const folderArtists = objects.filter((o) => o.kind === 'artist');
+    const haveArtists = new Set(folderArtists.map((o) => normalize(o.obj.title)));
+    const groups = new Map<string, { obj: DidlObject; result: SearchResult }[]>();
     const artists = new Map<string, { name: string; songs: number }>();
-    for (const { obj, kind } of objects) {
-      if (kind !== 'song' || !obj.res?.url) continue;
+    for (const o of folderArtists) artists.set(normalize(o.obj.title), { name: o.obj.title, songs: 0 });
+    for (const s of songs) {
+      const { obj } = s;
       if (obj.album) {
         const k = albumKey(obj.album, obj.artist);
-        if (!haveAlbums.has(k)) albums.set(k, [...(albums.get(k) ?? []), obj]);
+        if (!haveAlbums.has(k)) groups.set(k, [...(groups.get(k) ?? []), s]);
       }
       if (obj.artist) {
         const k = normalize(obj.artist);
-        if (!haveArtists.has(k)) artists.set(k, { name: artists.get(k)?.name ?? obj.artist, songs: (artists.get(k)?.songs ?? 0) + 1 });
+        const a = artists.get(k);
+        artists.set(k, { name: a?.name ?? obj.artist, songs: (a?.songs ?? 0) + 1 });
       }
     }
     const serverId = this.device.udn;
-    const out: IndexEntry[] = [];
-    for (const [k, songs] of albums) {
+    const albums: CatalogAlbum[] = [];
+    for (const [k, list] of groups) {
       // Track order when every track has a number; otherwise the order the server lists them (file names).
-      if (songs.every((s) => s.trackNumber)) songs.sort((a, b) => a.trackNumber! - b.trackNumber!);
-      const first = songs[0];
-      const durations = songs.map((s) => parseDuration(s.res?.duration));
-      const qualities = new Set(songs.map((s) => formatResQuality(s.res)));
-      out.push({
-        kind: 'album',
-        text: [first.album, first.artist].filter(Boolean).join(' '),
+      if (list.every((s) => s.obj.trackNumber)) list.sort((a, b) => a.obj.trackNumber! - b.obj.trackNumber!);
+      const first = list[0].obj;
+      const durations = list.map((s) => parseDuration(s.obj.res?.duration));
+      const qualities = new Set(list.map((s) => formatResQuality(s.obj.res)));
+      const key = `${this.source}:${serverId}:album:${k}`;
+      const artUrl = list.find((s) => s.obj.artUrl)?.obj.artUrl;
+      albums.push({
+        key, title: first.album!, artist: first.artist, artUrl, tracks: list.map((s) => s.result),
         result: {
-          key: `${this.source}:${serverId}:album:${k}`,
-          source: this.source,
-          origin: this.name,
-          kind: 'album',
-          title: first.album!,
-          subtitle: first.artist,
-          artUrl: songs.find((s) => s.artUrl)?.artUrl,
+          key, source: this.source, origin: this.name, kind: 'album', title: first.album!, subtitle: first.artist, artUrl,
           durationS: durations.every((d) => d !== undefined) ? durations.reduce((a, b) => a! + b!, 0) : undefined,
           quality: qualities.size === 1 ? [...qualities][0] : undefined,
-          play: { type: 'upnp-tracks', serverId, tracks: songs.map((s) => ({ url: s.res!.url, didl: didlWrap(s.xml), title: s.title })) },
+          play: { type: 'upnp-tracks', serverId, tracks: list.map((s) => ({ url: s.obj.res!.url, didl: didlWrap(s.obj.xml), title: s.obj.title })) },
         },
       });
     }
-    for (const [k, a] of artists) {
-      out.push({
-        kind: 'artist',
-        text: a.name,
-        result: { key: `${this.source}:${serverId}:artist:${k}`, source: this.source, origin: this.name, kind: 'artist', title: a.name, subtitle: `${a.songs} ${a.songs === 1 ? 'song' : 'songs'}`, play: { type: 'none' } },
+    const all = [...artists].map(([k, a]) => ({ key: `${this.source}:${serverId}:artist:${k}`, name: a.name, songs: a.songs }));
+    return { albums, artists: all, newArtists: all.filter((a) => !haveArtists.has(normalize(a.name))) };
+  }
+
+  /** The whole library by album, artist and song (walks the server once, like search). */
+  async catalog(signal?: AbortSignal): Promise<Catalog> {
+    await this.ensureIndex(signal);
+    return this.index?.catalog ?? { albums: [], artists: [], songs: [], complete: true };
+  }
+
+  /** An album's tracks, in play order. */
+  async albumTracks(album: CatalogAlbum, signal?: AbortSignal): Promise<SearchResult[]> {
+    if (album.tracks) return album.tracks;
+    if (!album.containerId) return [];
+    const kids = (await this.cd.browseAll(album.containerId, 1000, signal)).filter((k) => !k.container && kindOf(k.cls) === 'song' && k.res?.url);
+    if (kids.every((k) => k.trackNumber)) kids.sort((a, b) => a.trackNumber! - b.trackNumber!);
+    return kids.map((k) => this.toResult(k)).filter((r): r is SearchResult => !!r);
+  }
+
+  /** One folder of the server, as it lists it. `0` is the top. */
+  async browseFolder(id = '0', signal?: AbortSignal): Promise<BrowseEntry[]> {
+    const objs = await this.cd.browseAll(id, 5000, signal);
+    return objs
+      .filter((o) => o.container || kindOf(o.cls))
+      .map((o) => {
+        const kind = kindOf(o.cls);
+        const result = kind && kind !== 'artist' ? this.toResult(o) : undefined;
+        return { id: o.id, title: o.title, container: o.container, kind, childCount: o.childCount, artUrl: o.artUrl, result: result?.play.type === 'none' ? undefined : result };
       });
-    }
-    return out;
   }
 
   toResult(o: DidlObject): SearchResult | undefined {

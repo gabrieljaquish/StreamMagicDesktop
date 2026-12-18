@@ -6,6 +6,7 @@ import { useTray, TRAY_TITLE_KEY } from './tray';
 import { useSystemMedia } from './media';
 import { useAboutPanel, AboutPanel } from './About';
 import { useSearch, type SearchApi } from './useSearch';
+import { Library } from './Library';
 import { MediaServersPane, NOT_SEARCHABLE, SEARCH_FOR_SOURCE, SearchBox, SearchResults } from './Search';
 import { IconChevronDown, IconGrip, IconNext, IconPause, IconPlay, IconPower, IconPrev, IconRepeat, IconShuffle, IconWifiOff, sourceIcon } from './icons';
 import { Group, Segmented, SettingRow, Switch } from './controls';
@@ -46,7 +47,7 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [client]);
-  const [tab, setTab] = useState<'sources' | 'presets' | 'settings'>('sources');
+  const [tab, setTab] = useState<'sources' | 'library' | 'presets' | 'settings'>('sources');
   const [appearance] = useAppearance();
   // Count source changes (from any app) for "Keep most-used sources in front".
   const curSource = state.zone?.source;
@@ -98,13 +99,15 @@ export function App() {
         : <SkeletonPanel />)}
 
       <nav className="tabs" role="tablist">
-        {(['sources', 'presets', 'settings'] as const).map((t) => (
+        {(['sources', 'library', 'presets', 'settings'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t && !resultsFor} className={tab === t && !resultsFor ? 'on' : ''} onClick={() => { setResultsFor(null); setTab(t); }}>{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
       </nav>
       <main className={(tab === 'sources' || tab === 'settings') && !resultsFor ? 'pane bare' : 'pane'}>
         {resultsFor && <SearchResults api={search} run={run} query={resultsFor} onQuery={setResultsFor} onClose={() => setResultsFor(null)} />}
         {!resultsFor && client && tab === 'sources' && <Sources client={client} state={state} host={host} run={run} />}
+        {!resultsFor && client && tab === 'library' && <Library api={search} run={run}
+          onOpenSettings={() => window.dispatchEvent(new CustomEvent('streamsorcerer:open-settings', { detail: 'settings-search' }))} />}
         {!resultsFor && client && tab === 'presets' && <Presets client={client} state={state} host={host} run={run} />}
         {!resultsFor && client && tab === 'settings' && <Settings client={client} state={state} host={host} run={run} search={search} />}
       </main>
