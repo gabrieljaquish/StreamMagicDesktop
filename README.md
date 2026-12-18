@@ -1,4 +1,4 @@
-#Cambridge Audio Stream Magic Desktop App
+# Cambridge Audio StreamMagic Desktop App
 
 ## What is it?
 An unofficial browser and desktop controller for Cambridge Audio Music Streamers and Streaming Amplifiers. 
@@ -12,9 +12,11 @@ This app should support any system that utilizes he StreamMagic Application for 
 **Verified Support**
 - CXN100 SE
 
+
+
 | Path | What it is |
 |---|---|
-| [`docs/API-RESEARCH.md`](docs/API-RESEARCH.md) | What we know about the local API and where it came from |
+| [`docs/API-RESEARCH.md`](docs/API-RESEARCH.md) | What we know about the local device API |
 | [`openapi/streammagic.yaml`](openapi/streammagic.yaml) | OpenAPI 3.1 (Swagger) description of the local API |
 | [`tools/probe.py`](tools/probe.py) | Read-only script that maps the API on your own device |
 | [`docs/PLAN.md`](docs/PLAN.md) | Plan for verifying the API and building the app |
