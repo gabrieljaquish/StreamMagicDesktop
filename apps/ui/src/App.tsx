@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { resolveArtUrl, formatQuality, signalQuality, describeBand, EQ_PRESETS, type WirelessLink, type SignalQuality, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@streamsorcerer/smoip-client';
 import { useDevice, useRunner, useTick } from './useDevice';
 import { isTauri, discoverStreamers, pinnedDevice, type FoundStreamer } from './transport';
@@ -403,13 +403,37 @@ function AppearanceGroup() {
   );
 }
 
+/** Gives each settings card its offset inside the page, so one shared gradient lines up across all cards. */
+function useSharedGlow() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const place = () => {
+      const box = el.getBoundingClientRect();
+      el.style.setProperty('--sw', `${box.width}px`); el.style.setProperty('--sh', `${box.height}px`);
+      el.querySelectorAll<HTMLElement>('.sgroup-card').forEach((c) => {
+        const r = c.getBoundingClientRect();
+        c.style.setProperty('--ox', `${r.left - box.left + 1}px`); c.style.setProperty('--oy', `${r.top - box.top + 1}px`);
+      });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el); el.querySelectorAll('.sgroup-card').forEach((c) => ro.observe(c));
+    const mo = new MutationObserver(() => { el.querySelectorAll('.sgroup-card').forEach((c) => ro.observe(c)); place(); });
+    mo.observe(el, { childList: true, subtree: true });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [el]);
+  return setEl;
+}
+
 function Settings({ client, state, host, run, search }: PanelProps & { host: string; search: SearchApi }) {
   const a = state.audio;
   const z = state.zone;
   const bands = a?.user_eq?.bands ?? [];
   const autoPD = state.power?.auto_power_down;
+  const ref = useSharedGlow();
   return (
-    <div className="settings">
+    <div className="settings" ref={ref}>
       <div className="settings-col">
       <AppearanceGroup />
 
