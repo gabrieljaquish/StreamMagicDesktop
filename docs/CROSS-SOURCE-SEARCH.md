@@ -38,7 +38,7 @@ This is what the StreamMagic phone app offers today.
   * *USB drive on the streamer:* the streamer's own ContentDirectory (port 8050, URL from
     `/smoip/system/upnp`). It reports no search support, so it is always indexed. **Confirmed
     2026-12-18 with a FLAC drive:** the drive appears as one folder (`USB DISK`) of plain files,
-    with no album or artist folders, no track numbers needed and no bit depth or sample rate.
+    with no album or artist folders and no bit depth or sample rate.
     So albums and artists are built from the track tags (an album plays its tracks as a queue).
     A replug gives new object ids and `file:///tmp/usm/<n>/` paths and bumps `SystemUpdateID`,
     so searches check it (at most every 3 s) and re-index when it changes.
