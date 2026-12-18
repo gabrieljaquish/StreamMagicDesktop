@@ -2,9 +2,11 @@
 // song or folder. Built on the same index as global search (one walk of the server), and plays
 // through the streamer's own UPnP player.
 import React, { useEffect, useMemo, useState } from 'react';
-import { matches, type BrowseEntry, type BrowseSource, type Catalog, type CatalogAlbum, type CatalogArtist, type SearchResult } from '@streamsorcerer/search';
+import { matches, mergeCatalogs, type BrowseEntry, type BrowseSource, type Catalog, type CatalogAlbum, type CatalogArtist, type SearchResult } from '@streamsorcerer/search';
 import type { SearchApi } from './useSearch';
 import { IconChevronRight, IconDisc, IconList, IconMusic, IconPlay, IconServer, IconUsb, IconUser } from './icons';
+
+const ALL = 'all';
 
 type Run = (p: Promise<unknown> | undefined) => void;
 type View = 'albums' | 'artists' | 'songs' | 'folders';
@@ -14,8 +16,8 @@ const VIEWS: { id: View; label: string }[] = [
 const PREF_KEY = 'streamsorcerer.library';
 const PAGE = 300;
 
-function loadPref(): { source?: string; view: View } {
-  try { return { view: 'albums', ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') }; } catch { return { view: 'albums' }; }
+function loadPref(): { source: string; view: View } {
+  try { return { source: ALL, view: 'albums', ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') }; } catch { return { source: ALL, view: 'albums' }; }
 }
 
 const fmtTime = (s?: number) => s === undefined ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -31,7 +33,7 @@ function Art({ url, kind, size }: { url?: string; kind: 'album' | 'artist' | 'so
 }
 
 /** A song list where clicking a row plays it and queues the rest of the list. */
-function TrackList({ tracks, api, run, numbered, showAlbum, albumArtist }: { tracks: SearchResult[]; api: SearchApi; run: Run; numbered?: boolean; showAlbum?: boolean; albumArtist?: string }) {
+function TrackList({ tracks, api, run, numbered, showAlbum, albumArtist, showOrigin }: { tracks: SearchResult[]; api: SearchApi; run: Run; numbered?: boolean; showAlbum?: boolean; albumArtist?: string; showOrigin?: boolean }) {
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [tracks]);
   if (!tracks.length) return <p className="muted">No songs.</p>;
@@ -48,7 +50,7 @@ function TrackList({ tracks, api, run, numbered, showAlbum, albumArtist }: { tra
             <span className="lib-title">{t.title}</span>
             {sub && <span className="muted small lib-sub">{sub}</span>}
           </span>
-          <span className="muted small lib-q">{t.quality}</span>
+          <span className="muted small lib-q">{showOrigin && t.origin ? <span className="lib-origin">{t.origin}</span> : null}{t.quality}</span>
           <span className="muted small lib-dur">{fmtTime(t.durationS)}</span>
           <span className="lib-play" aria-hidden><IconPlay size={12} /></span>
         </button>
@@ -78,15 +80,16 @@ function AlbumGrid({ albums, onOpen }: { albums: CatalogAlbum[]; onOpen(a: Catal
   );
 }
 
-function AlbumView({ album, src, api, run, onArtist }: { album: CatalogAlbum; src: BrowseSource; api: SearchApi; run: Run; onArtist(name: string): void }) {
+function AlbumView({ album, api, run, onArtist }: { album: CatalogAlbum; api: SearchApi; run: Run; onArtist(name: string): void }) {
   const [tracks, setTracks] = useState<SearchResult[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     setTracks(null); setErr(null);
-    src.provider!.albumTracks(album).then((t) => alive && setTracks(t), (e) => alive && setErr(errText(e)));
+    if (!album.provider) { setErr('library not available'); return; }
+    album.provider.albumTracks(album).then((t) => alive && setTracks(t), (e) => alive && setErr(errText(e)));
     return () => { alive = false; };
-  }, [album, src]);
+  }, [album]);
   const total = tracks?.reduce((s, t) => s + (t.durationS ?? 0), 0);
   return (
     <div className="lib-album">
@@ -96,6 +99,7 @@ function AlbumView({ album, src, api, run, onArtist }: { album: CatalogAlbum; sr
           <span className="sr-kind">Album</span>
           <h3>{album.title}</h3>
           {album.artist && <button className="link lib-artist-link" onClick={() => onArtist(album.artist!)}>{album.artist}</button>}
+          {album.provider && <span className="muted small">On {album.provider.name}{album.alsoOn?.length ? `, also on ${album.alsoOn.join(', ')}` : ''}</span>}
           <span className="muted small">{tracks ? `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}${total ? ` · ${fmtTime(total)}` : ''}` : 'Loading…'}{album.result.quality ? ` · ${album.result.quality}` : ''}</span>
           <div><button className="btn primary" disabled={!tracks?.length || !api.player} onClick={() => tracks && api.player && run(api.player.playList(tracks, 0))}><IconPlay size={12} /> Play</button></div>
         </div>
@@ -106,7 +110,7 @@ function AlbumView({ album, src, api, run, onArtist }: { album: CatalogAlbum; sr
   );
 }
 
-function ArtistView({ artist, catalog, api, run, onAlbum }: { artist: CatalogArtist; catalog: Catalog; api: SearchApi; run: Run; onAlbum(a: CatalogAlbum): void }) {
+function ArtistView({ artist, catalog, api, run, onAlbum, showOrigin }: { artist: CatalogArtist; catalog: Catalog; api: SearchApi; run: Run; onAlbum(a: CatalogAlbum): void; showOrigin?: boolean }) {
   const same = (s?: string) => !!s && s.localeCompare(artist.name, undefined, { sensitivity: 'base' }) === 0;
   const albums = catalog.albums.filter((a) => same(a.artist));
   const songs = catalog.songs.filter((s) => same(s.subtitle?.split(' · ')[0]));
@@ -117,12 +121,12 @@ function ArtistView({ artist, catalog, api, run, onAlbum }: { artist: CatalogArt
         <button className="btn primary" disabled={!songs.length || !api.player} onClick={() => api.player && run(api.player.playList(songs, 0))}><IconPlay size={12} /> Play all</button></div>
       {albums.length > 0 && <><h4 className="lib-h">Albums</h4><AlbumGrid albums={albums} onOpen={onAlbum} /></>}
       <h4 className="lib-h">Songs</h4>
-      <TrackList tracks={songs} api={api} run={run} showAlbum />
+      <TrackList tracks={songs} api={api} run={run} showAlbum showOrigin={showOrigin} />
     </div>
   );
 }
 
-function FolderView({ src, api, run }: { src: BrowseSource; api: SearchApi; run: Run }) {
+function FolderView({ src, api, run, onTop }: { src: BrowseSource; api: SearchApi; run: Run; onTop?(): void }) {
   const [path, setPath] = useState<{ id: string; title: string }[]>([{ id: '0', title: src.name }]);
   const [entries, setEntries] = useState<BrowseEntry[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -139,6 +143,7 @@ function FolderView({ src, api, run }: { src: BrowseSource; api: SearchApi; run:
   return (
     <div>
       <nav className="lib-crumbs" aria-label="Folder">
+        {onTop && <><button className="link" onClick={onTop}>All libraries</button><IconChevronRight size={14} /></>}
         {path.map((p, i) => (
           <React.Fragment key={p.id}>
             {i > 0 && <IconChevronRight size={14} />}
@@ -171,6 +176,23 @@ function FolderView({ src, api, run }: { src: BrowseSource; api: SearchApi; run:
   );
 }
 
+/** Folders across every library: pick one, then browse its tree. */
+function AllFolders({ sources, api, run }: { sources: BrowseSource[]; api: SearchApi; run: Run }) {
+  const [picked, setPicked] = useState<BrowseSource | null>(null);
+  if (picked) return <FolderView src={picked} api={api} run={run} onTop={() => setPicked(null)} />;
+  return (
+    <div className="lib-tracks" role="list">
+      {sources.map((s) => (
+        <button key={s.url} role="listitem" className="lib-track lib-artist" onClick={() => setPicked(s)}>
+          <span className="lib-num"><span className="lib-art lib-art-icon" style={{ width: 32, height: 32 }}>{s.source === 'usb' ? <IconUsb size={16} /> : <IconServer size={16} />}</span></span>
+          <span className="lib-main"><span className="lib-title">{s.name}</span></span>
+          <IconChevronRight size={16} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Library({ api, run, onOpenSettings }: { api: SearchApi; run: Run; onOpenSettings(): void }) {
   const [sources, setSources] = useState<BrowseSource[] | null>(null);
   const [pref, setPrefState] = useState(loadPref);
@@ -188,15 +210,26 @@ export function Library({ api, run, onOpenSettings }: { api: SearchApi; run: Run
     return () => { alive = false; };
   }, [api.library, api.settings, api.streamerUpnp]);
 
-  const src = sources?.find((s) => s.url === pref.source && s.provider) ?? sources?.find((s) => s.provider);
-  useEffect(() => { setAlbum(null); setArtist(null); setFilter(''); }, [src?.url, pref.view]);
+  const usable = useMemo(() => sources?.filter((s) => s.provider) ?? [], [sources]);
+  // "All" unless one library is picked (and still there). With a single library, All is that library.
+  const one = pref.source !== ALL ? usable.find((s) => s.url === pref.source) : undefined;
+  const scope = one ? [one] : usable;
+  const scopeKey = scope.map((s) => s.url).join(' ');
+  useEffect(() => { setAlbum(null); setArtist(null); setFilter(''); }, [scopeKey, pref.view]);
   useEffect(() => {
-    if (!src?.provider || pref.view === 'folders') return;
+    if (!scope.length || pref.view === 'folders') return;
     let alive = true;
     setCatalog(null); setCatErr(null);
-    src.provider.catalog().then((c) => alive && setCatalog(c), (e) => alive && setCatErr(errText(e)));
+    // Each library answers on its own; a slow or missing one doesn't hold up the rest.
+    Promise.allSettled(scope.map((s) => s.provider!.catalog().then((catalog) => ({ name: s.name, catalog })))).then((rs) => {
+      if (!alive) return;
+      const ok = rs.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+      const failed = rs.flatMap((r, i) => (r.status === 'rejected' ? [`${scope[i].name}: ${errText(r.reason)}`] : []));
+      if (ok.length) setCatalog(ok.length === 1 ? ok[0].catalog : mergeCatalogs(ok));
+      if (failed.length) setCatErr(failed.join('; '));
+    });
     return () => { alive = false; };
-  }, [src, pref.view === 'folders', reload]);
+  }, [scopeKey, pref.view === 'folders', reload]);
 
   const shown = useMemo(() => {
     if (!catalog) return null;
@@ -211,7 +244,7 @@ export function Library({ api, run, onOpenSettings }: { api: SearchApi; run: Run
   }, [catalog, filter]);
 
   if (!sources) return <div className="library"><p className="muted">Looking for your music…</p></div>;
-  if (!src) {
+  if (!usable.length) {
     return (
       <div className="library lib-empty">
         <h3>No music libraries yet</h3>
@@ -222,6 +255,7 @@ export function Library({ api, run, onOpenSettings }: { api: SearchApi; run: Run
     );
   }
 
+  const merged = scope.length > 1;
   const openArtistByName = (name: string) => {
     const a = catalog?.artists.find((x) => x.name.localeCompare(name, undefined, { sensitivity: 'base' }) === 0);
     if (a) { setAlbum(null); setArtist(a); }
@@ -232,8 +266,12 @@ export function Library({ api, run, onOpenSettings }: { api: SearchApi; run: Run
     <div className="library">
       <div className="row wrap lib-bar">
         <div className="row wrap chips" role="tablist" aria-label="Library">
-          {sources.filter((s) => s.provider).map((s) => (
-            <button key={s.url} role="tab" aria-selected={s.url === src.url} className={`chip lib-src ${s.url === src.url ? 'on' : ''}`} onClick={() => setPref({ source: s.url })}>
+          {usable.length > 1 && (
+            <button role="tab" aria-selected={!one} className={`chip lib-src ${!one ? 'on' : ''}`} onClick={() => setPref({ source: ALL })}>All music</button>
+          )}
+          {usable.map((s) => (
+            <button key={s.url} role="tab" aria-selected={one?.url === s.url || usable.length === 1} className={`chip lib-src ${one?.url === s.url || usable.length === 1 ? 'on' : ''}`}
+              onClick={() => setPref({ source: one?.url === s.url ? ALL : s.url })}>
               {s.source === 'usb' ? <IconUsb size={14} /> : <IconServer size={14} />} {s.name}
             </button>
           ))}
@@ -249,11 +287,11 @@ export function Library({ api, run, onOpenSettings }: { api: SearchApi; run: Run
         {detail && <button className="link" onClick={() => { if (album && artist) setAlbum(null); else { setAlbum(null); setArtist(null); } }}>‹ Back</button>}
       </div>
 
-      {pref.view === 'folders' && !detail && <FolderView src={src} api={api} run={run} />}
-      {pref.view !== 'folders' && catErr && <p className="warn small">Couldn’t read {src.name}: {catErr} <button className="link small" onClick={() => setReload(reload + 1)}>Try again</button></p>}
-      {pref.view !== 'folders' && !catalog && !catErr && <p className="muted">Reading {src.name}… the first look at a big library can take a minute.</p>}
-      {catalog && !catalog.complete && <p className="muted small">This library is very large; only part of it is shown. Folders has everything.</p>}
-      {album && <AlbumView album={album} src={src} api={api} run={run} onArtist={openArtistByName} />}
+      {pref.view === 'folders' && !detail && (merged ? <AllFolders key={scopeKey} sources={scope} api={api} run={run} /> : <FolderView src={scope[0]} api={api} run={run} />)}
+      {pref.view !== 'folders' && catErr && <p className="warn small">Couldn’t read {catErr} <button className="link small" onClick={() => setReload(reload + 1)}>Try again</button></p>}
+      {pref.view !== 'folders' && !catalog && !catErr && <p className="muted">Reading {merged ? 'your libraries' : scope[0].name}… the first look at a big library can take a minute.</p>}
+      {catalog && !catalog.complete && <p className="muted small">A library is very large; only part of it is shown. Folders has everything.</p>}
+      {album && <AlbumView album={album} api={api} run={run} onArtist={openArtistByName} />}
       {!album && artist && catalog && <ArtistView artist={artist} catalog={catalog} api={api} run={run} onAlbum={setAlbum} />}
       {!detail && shown && pref.view === 'albums' && <AlbumGrid albums={shown.albums} onOpen={setAlbum} />}
       {!detail && shown && pref.view === 'artists' && (

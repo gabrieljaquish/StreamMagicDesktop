@@ -5,8 +5,12 @@ a NAS, Plex, Jellyfin, MinimServer, Asset...). Status: first version, Dec 2026.
 
 ## What it does
 
+* **All music (default):** every library in one pane. The same album on two libraries is shown
+  once ("On Living Room NAS, also on USB on the streamer"); the copy with cover art is played.
+  Folders in All starts with one row per library.
 * **Libraries:** "USB on the streamer" (the streamer's own ContentDirectory on port 8050) plus
   every media server added in Settings > Media servers, whether or not it is in global search.
+  Pick one to see only that library.
 * **Views:** Albums (grid), Artists, Songs, and Folders (the server's own tree, with a
   breadcrumb). Albums, Artists and Songs have a filter box.
 * **Album page:** tracks in order, total time, quality when every track shares it, Play.

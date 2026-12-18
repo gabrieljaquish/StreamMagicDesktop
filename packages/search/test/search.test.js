@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockUpnp, usbLibrary } from '@streamsorcerer/mock-streamer/upnp.js';
 import {
-  SearchEngine, SearchLibrary, Player, RadioSearchProvider, UpnpSearchProvider, loadDevice, parseDidl, completion, suggestions, normalizeSettings,
+  SearchEngine, SearchLibrary, Player, mergeCatalogs, RadioSearchProvider, UpnpSearchProvider, loadDevice, parseDidl, completion, suggestions, normalizeSettings,
 } from '../dist/index.js';
 
 /** Node's fetch as a Net; radio-browser answered by a stub. */
@@ -242,4 +242,36 @@ test('media browser: catalog by album, artist and song, folders, and album track
   await player.playList(files.map((f) => f.result), 1);
   assert.match(usb.av.uri, /usm0-1\.flac$/);
   assert.match(usb.av.next, /usm0-2\.flac$/);
+});
+
+test('All music: catalogs from several libraries merge, same album listed once', async (t) => {
+  const usb = createMockUpnp({ name: 'Hi-Fi', udn: 'streamer', search: false, renderer: true, library: usbLibrary() }); await usb.listen();
+  const a = createMockUpnp({ name: 'NAS A', udn: 'a' }); await a.listen();
+  const b = createMockUpnp({ name: 'NAS B', udn: 'b' }); await b.listen();
+  t.after(() => Promise.all([usb.close(), a.close(), b.close()]));
+  const net = makeNet();
+  const parts = [];
+  for (const [srv, name] of [[a, 'NAS A'], [b, 'NAS B'], [usb, 'USB']]) {
+    const p = new UpnpSearchProvider(net, await loadDevice(net, srv.descriptionUrl), srv === usb ? 'usb' : 'local', name);
+    parts.push({ name, catalog: await p.catalog() });
+  }
+  const all = mergeCatalogs(parts);
+  const kob = all.albums.filter((x) => x.title === 'Kind of Blue');
+  assert.equal(kob.length, 1);
+  assert.equal(kob[0].provider.name, 'NAS A');
+  assert.deepEqual(kob[0].alsoOn, ['NAS B']);
+  assert.deepEqual((await kob[0].provider.albumTracks(kob[0])).map((s) => s.title), ['So What', 'Freddie Freeloader']);
+  assert.ok(all.albums.some((x) => x.title === '1977-05-08 Barton Hall'));
+  assert.equal(all.artists.find((x) => x.name === 'Miles Davis').songs, 4, 'counts add up across libraries');
+  assert.equal(all.songs.filter((s) => s.title === 'So What').length, 1);
+  const pij = all.songs.filter((s) => s.subtitle === 'Bill Evans Trio · Portrait in Jazz').map((s) => s.title);
+  assert.deepEqual(pij, ['Come Rain or Come Shine', 'Autumn Leaves', 'Witchcraft'], 'track order kept');
+});
+
+test('All music: of two copies of an album, the one with cover art is played', () => {
+  const mk = (name, art) => ({ key: name, title: 'Kind of Blue', artist: 'Miles Davis', artUrl: art, result: {}, provider: { name, albumTracks: async () => [] } });
+  const cat = (a) => ({ albums: [a], artists: [], songs: [], complete: true });
+  const [album] = mergeCatalogs([{ name: 'USB', catalog: cat(mk('USB')) }, { name: 'NAS', catalog: cat(mk('NAS', 'http://x/a.jpg')) }]).albums;
+  assert.equal(album.provider.name, 'NAS');
+  assert.deepEqual(album.alsoOn, ['USB']);
 });

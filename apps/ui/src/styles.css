@@ -45,7 +45,7 @@ button:disabled { cursor: default; }
 .play:disabled { background: var(--surface-2); color: var(--text-3); box-shadow: none; }
 .chip { padding: 5px 12px; font-size: 12px; text-transform: capitalize; border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--hairline); }
 .chip:hover:not(:disabled) { background: var(--surface-3); }
-.chip.on { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.chip.on, .chip.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
 
 /* ---------- Form controls ---------- */
 input, select { font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 9px; padding: 8px 10px; }
@@ -445,3 +445,4 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
   .lib-album-head { flex-direction: column; align-items: flex-start; }
 }
 .lib-artist-link { padding-left: 0; padding-right: 0; font-size: 15px; }
+.lib-origin { margin-right: 10px; padding: 1px 8px; border: 1px solid var(--hairline); border-radius: var(--r-pill); }

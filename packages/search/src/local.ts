@@ -35,6 +35,10 @@ export interface CatalogAlbum {
   containerId?: string;
   /** Built from tags: the tracks, in play order. */
   tracks?: SearchResult[];
+  /** The library it is in, which reads its tracks. */
+  provider?: { readonly name: string; albumTracks(a: CatalogAlbum, signal?: AbortSignal): Promise<SearchResult[]> };
+  /** Other libraries with the same album (merged views). */
+  alsoOn?: string[];
 }
 
 export interface CatalogArtist { key: string; name: string; songs: number }
@@ -159,7 +163,7 @@ export class UpnpSearchProvider implements SearchProvider {
       if (!result) continue;
       entries.push({ kind, result, text: [obj.title, obj.artist, kind !== 'album' ? obj.album : ''].filter(Boolean).join(' ') });
       if (kind === 'song' && obj.res?.url) songs.push({ obj, result });
-      if (kind === 'album') folderAlbums.push({ key: result.key, title: obj.title, artist: obj.artist, artUrl: obj.artUrl, result, containerId: obj.id });
+      if (kind === 'album') folderAlbums.push({ key: result.key, title: obj.title, artist: obj.artist, artUrl: obj.artUrl, result, containerId: obj.id, provider: this });
     }
     const tags = this.fromTags(objects, songs);
     entries.push(...tags.albums.map((al) => ({ kind: 'album' as const, text: [al.title, al.artist].filter(Boolean).join(' '), result: al.result })));
@@ -217,7 +221,7 @@ export class UpnpSearchProvider implements SearchProvider {
       const key = `${this.source}:${serverId}:album:${k}`;
       const artUrl = list.find((s) => s.obj.artUrl)?.obj.artUrl;
       albums.push({
-        key, title: first.album!, artist: first.artist, artUrl, tracks: list.map((s) => s.result),
+        key, title: first.album!, artist: first.artist, artUrl, tracks: list.map((s) => s.result), provider: this,
         result: {
           key, source: this.source, origin: this.name, kind: 'album', title: first.album!, subtitle: first.artist, artUrl,
           durationS: durations.every((d) => d !== undefined) ? durations.reduce((a, b) => a! + b!, 0) : undefined,
@@ -277,4 +281,43 @@ export class UpnpSearchProvider implements SearchProvider {
         : o.res?.url ? { type: 'upnp-item', serverId, url: o.res.url, protocolInfo: o.res.protocolInfo, didl: o.xml } : { type: 'none' },
     };
   }
+}
+
+/**
+ * One catalog from several libraries (the media browser's "All" view). The same album or song
+ * on two libraries is listed once, from the first library given; `alsoOn` names the others.
+ */
+export function mergeCatalogs(parts: { name: string; catalog: Catalog }[]): Catalog {
+  const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+  const albums = new Map<string, CatalogAlbum>();
+  const artists = new Map<string, CatalogArtist>();
+  const songs = new Map<string, SearchResult>();
+  for (const { name, catalog } of parts) {
+    for (const a of catalog.albums) {
+      const k = `${normalize(a.title)}|${normalize(a.artist ?? '')}`;
+      const have = albums.get(k);
+      if (!have) { albums.set(k, { ...a }); continue; }
+      if (have.provider?.name === name) continue;
+      // Two copies: play the one with cover art (usually the better-tagged library).
+      const [keep, other] = !have.artUrl && a.artUrl ? [{ ...a }, have] : [have, a];
+      keep.alsoOn = [...new Set([...(have.alsoOn ?? []), other.provider?.name ?? name])].filter((n) => n !== keep.provider?.name);
+      albums.set(k, keep);
+    }
+    for (const a of catalog.artists) {
+      const k = normalize(a.name);
+      const have = artists.get(k);
+      artists.set(k, have ? { ...have, songs: have.songs + a.songs } : { ...a, key: `all:artist:${k}` });
+    }
+    for (const s of catalog.songs) {
+      const k = `${normalize(s.title)}|${normalize(s.subtitle ?? '')}`;
+      if (!songs.has(k)) songs.set(k, s);
+    }
+  }
+  return {
+    albums: [...albums.values()].sort((x, y) => byText(x.title, y.title)),
+    artists: [...artists.values()].sort((x, y) => byText(x.name, y.name)),
+    // Stable sort: each library's own track order is kept within an album.
+    songs: [...songs.values()].sort((x, y) => byText(x.subtitle ?? '', y.subtitle ?? '')),
+    complete: parts.every((p) => p.catalog.complete),
+  };
 }
