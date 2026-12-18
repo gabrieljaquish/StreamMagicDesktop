@@ -13,4 +13,7 @@ their owners supply. Trademarks belong to their owners.
 | Roon Ready | none | Roon staff: third parties may use the name but not the logo: https://community.roonlabs.com/t/using-the-roon-logo/26086 | Our own icon; the name only. |
 | Google Cast | none | Google's Cast guidelines cover the Cast button in SDK sender apps and a linked marketing badge only: https://developers.google.com/cast/docs/ux_guidelines | Our own generic cast-screen glyph; the name "Google Cast". |
 | QPlay | none | Tencent publishes no QPlay logo or brand kit | Our own icon. |
-| Coax, Optical, TV, USB, Bluetooth | none | Generic inputs | Our own icons. |
+| USB | none | USB-IF licenses the trident logo only to compliance-tested hardware: https://www.usb.org/sites/default/files/usb-if_original_logo_usage_guidelines_final_2024.01.29.pdf | Our own drawing of the generic connector symbol. |
+| Coax, Optical, TV, Bluetooth | none | Generic inputs | Our own icons. |
+
+Full write-up with guideline quotes: [docs/BRAND-ASSETS.md](../../../../docs/BRAND-ASSETS.md).

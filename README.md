@@ -71,6 +71,13 @@ View the spec: paste `openapi/streammagic.yaml` into <https://editor.swagger.io>
 
 **This is a personal project and is not in any way affiliated with or endorsed by Cambridge Audio.**
 
+## Trademarks and logos
+
+StreamSorcerer shows the official Spotify, TIDAL and Qobuz logos, only to label those inputs on your
+streamer, unaltered and in line with each owner's published guidelines. Other inputs use our own
+icons. See [docs/BRAND-ASSETS.md](docs/BRAND-ASSETS.md) for where each logo comes from and how it's
+used. All trademarks belong to their owners.
+
 ## License
 
 StreamSorcerer is free and open source under the [MIT License](LICENSE).

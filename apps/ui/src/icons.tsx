@@ -33,7 +33,8 @@ export const IconMusic = make(<><path d="M9 18V5l12-2v13" /><circle cx="6" cy="1
 export const IconRadio = make(<><circle cx="12" cy="12" r="2" /><path d="M4.93 19.07a10 10 0 0 1 0-14.14" /><path d="M7.76 16.24a6 6 0 0 1 0-8.49" /><path d="M16.24 7.76a6 6 0 0 1 0 8.49" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></>);
 export const IconCast = make(<><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1" /><polygon points="12 15 17 21 7 21 12 15" /></>);
 export const IconTv = make(<><rect x="2" y="7" width="20" height="15" rx="2" /><polyline points="17 2 12 7 7 2" /></>);
-export const IconUsb = make(<><path d="M12 2v14" /><path d="m8 6 4-4 4 4" /><circle cx="12" cy="19" r="3" /><path d="M7 10v2l5 3" /><path d="M17 9v3l-5 3" /></>);
+/** USB input: our own drawing of the generic connector symbol (arrow, circle and square tips, round base). Not the licensed USB-IF artwork. */
+export const IconUsb = make(<><path d="M12 3v14.5" /><path d="m9.5 5.5 2.5-3 2.5 3" /><circle cx="12" cy="19.5" r="2" /><circle cx="6.5" cy="9" r="1.5" /><path d="M6.5 10.5v1.5l5.5 3.5" /><rect x="16" y="6.5" width="3" height="3" rx=".4" /><path d="M17.5 9.5v2l-5.5 3" /></>);
 export const IconDisc = make(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></>);
 export const IconBluetooth = make(<path d="m7 7 10 10-5 5V2l5 5L7 17" />);
 export const IconServer = make(<><rect x="2" y="3" width="20" height="8" rx="2" /><rect x="2" y="13" width="20" height="8" rx="2" /><path d="M6 7h.01M6 17h.01" /></>);
