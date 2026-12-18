@@ -30,6 +30,7 @@ button:disabled { cursor: default; }
 .btn-icon { width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--text-1); position: relative; flex: none;
   transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast); }
 .btn-icon.sm { width: 28px; height: 28px; }
+.btn.sm { padding: 5px 12px; font-size: 12.5px; }
 .btn-icon:hover:not(:disabled) { background: var(--surface-2); }
 .btn-icon:active:not(:disabled) { transform: scale(.94); }
 .btn-icon.on { background: var(--accent-soft); color: var(--accent); }
@@ -201,7 +202,10 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .radio .muted { grid-column: 1 / -1; }
 
 /* ---------- Settings ---------- */
-.settings { display: flex; flex-direction: column; gap: 22px; max-width: 760px; }
+.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; align-items: start; }
+.settings-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.settings .span-all, .settings #settings-search { grid-column: 1 / -1; }
+@media (max-width: 860px) { .settings { grid-template-columns: minmax(0, 1fr); } }
 .sgroup h3 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0 0 8px 4px; }
 .sgroup-card { background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 14px; }
 [data-theme="light"] .sgroup-card { background: var(--surface-1); }
@@ -309,10 +313,10 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .ss-grid { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 18px; align-items: center; }
 .ss-grid > input { justify-self: center; }
 .block { display: block; }
-.ss-servers { display: flex; flex-direction: column; gap: 8px; background: var(--panel2); border-radius: 10px; padding: 10px; }
+.ss-servers { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; }
 .ss-servers .row strong { flex: 1; }
-.ss-server { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
-.ss-servers form input { flex: 1; background: var(--panel); }
+.ss-server { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; }
+.ss-servers form input { flex: 1; }
 @media (max-width: 720px) { .top { flex-wrap: wrap; } .searchbox { order: 3; max-width: none; flex-basis: 100%; } .sr-meta { display: none; } .sr-row { grid-template-columns: 40px 1fr 16px; } }
 
 /* Search tweaks for the new header */
@@ -354,4 +358,26 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 @media (hover: none) { .sr-row .sr-action { opacity: 1 !important; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+}
+
+/* Settings > Sources table */
+.stable { display: flex; flex-direction: column; }
+.st-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 140px 140px; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; min-height: 52px; border-top: 1px solid var(--hairline); position: relative; }
+.stable.with-tv .st-row { grid-template-columns: 28px minmax(0, 1fr) 140px 140px 120px; }
+.st-row > [role=cell], .st-head > span:not(:nth-child(2)) { justify-self: center; }
+.st-head { min-height: 0; padding-top: 10px; padding-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.st-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.st-name .source-name { min-width: 0; max-width: 280px; flex: 1; }
+.st-icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-3); color: var(--text-2); flex: none; }
+.st-row.off .st-name { opacity: .5; }
+.st-row.dragging { opacity: .4; }
+.st-row.drop::before { content: ""; position: absolute; left: 12px; right: 12px; top: -2px; height: 3px; border-radius: 2px; background: var(--accent); }
+.st-row:focus-visible { outline-offset: -2px; }
+.st-row .grip { cursor: grab; }
+.st-row.off .grip { cursor: default; }
+@media (max-width: 640px) {
+  .st-row, .stable.with-tv .st-row { grid-template-columns: 22px minmax(0, 1fr) 64px 64px; padding-right: 10px; }
+  .stable.with-tv .st-row > :nth-child(5) { display: none; }
+  .st-head { font-size: 10px; letter-spacing: 0; text-transform: none; }
+  .st-icon { display: none; }
 }

@@ -6,7 +6,7 @@ import { useTray, TRAY_TITLE_KEY } from './tray';
 import { useSystemMedia } from './media';
 import { useAboutPanel, AboutPanel } from './About';
 import { useSearch, type SearchApi } from './useSearch';
-import { SearchBox, SearchResults, SearchSourcesPane } from './Search';
+import { MediaServersPane, NOT_SEARCHABLE, SEARCH_FOR_SOURCE, SearchBox, SearchResults } from './Search';
 import { IconChevronDown, IconGrip, IconNext, IconPause, IconPlay, IconPower, IconPrev, IconRepeat, IconShuffle, IconWifiOff, sourceIcon } from './icons';
 import { Group, Segmented, SettingRow, Switch } from './controls';
 import { VolumeRing } from './VolumeRing';
@@ -410,6 +410,7 @@ function Settings({ client, state, host, run, search }: PanelProps & { host: str
   const autoPD = state.power?.auto_power_down;
   return (
     <div className="settings">
+      <div className="settings-col">
       <AppearanceGroup />
 
       <Group title="Sound" id="settings-sound">
@@ -461,8 +462,8 @@ function Settings({ client, state, host, run, search }: PanelProps & { host: str
         )}
       </Group>
 
-      <SourcesGroup client={client} state={state} host={host} run={run} />
-
+      </div>
+      <div className="settings-col">
       {(state.display || state.power || (state.audioOutput?.outputs && state.audioOutput.outputs.length > 1)) && (
         <Group title="Display & power">
           {state.display && (
@@ -496,17 +497,18 @@ function Settings({ client, state, host, run, search }: PanelProps & { host: str
         </Group>
       )}
 
-      <Group title="Search">
-        <div className="group-pad"><SearchSourcesPane api={search} state={state} /></div>
-      </Group>
+      <Group title="Network"><div className="group-pad"><NetworkPane client={client} network={state.network} /></div></Group>
 
       {isTauri && <Group title="Menu bar"><TraySetting /></Group>}
 
       {state.update?.update_available && <p className="notice">A firmware update is available. Install it from the StreamMagic app.</p>}
+      </div>
 
-      <Group title="Network"><div className="group-pad"><NetworkPane client={client} network={state.network} /></div></Group>
+      <SourcesGroup client={client} state={state} host={host} run={run} search={search} />
 
-      <div className="about muted small">
+      <Group title="Media servers" id="settings-search"><MediaServersPane api={search} /></Group>
+
+      <div className="about muted small span-all">
         <div>StreamSorcerer · {state.info?.model} · API {state.info?.api}
           <button className="link about-link" onClick={() => window.dispatchEvent(new Event('streamsorcerer:about'))}>About</button></div>
         <div>Not affiliated with or endorsed by Cambridge Audio. StreamMagic is a trademark of Cambridge Audio.</div>
@@ -588,41 +590,52 @@ function TraySetting() {
   );
 }
 
-/** Order, show/hide and rename inputs. Order is kept on this computer; visibility and names are saved on the streamer. */
-function SourcesGroup({ client, state, host, run }: PanelProps & { host: string }) {
+/** One table: order, name, shown on the streamer, in global search, TV optimised.
+ *  Order is kept on this computer; visibility and names are saved on the streamer. */
+function SourcesGroup({ client, state, host, run, search }: PanelProps & { host: string; search: SearchApi }) {
   const shown = state.sources.filter((s) => s.ui_selectable !== false);
   const { ordered, prefs } = useSourceOrder(host, shown);
   const hidden = state.sources.filter((s) => s.ui_selectable === false);
   const ids = ordered.map((s) => s.id);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const hasTv = state.sources.some((s) => s.tv_optimised !== undefined && s.tv_optimised !== 'fixed_off');
+  const row = (src: Source, i: number, movable: boolean) => (
+    <div key={src.id} role="row" className={`st-row ${movable ? '' : 'off'} ${dragId === src.id ? 'dragging' : ''} ${over === src.id && dragId !== src.id ? 'drop' : ''}`}
+      tabIndex={movable ? 0 : -1} draggable={movable}
+      onDragStart={(e) => { setDragId(src.id); e.dataTransfer.setData('text/plain', src.id); }}
+      onDragEnd={() => { setDragId(null); setOver(null); }}
+      onDragOver={(e) => { if (movable) { e.preventDefault(); setOver(src.id); } }}
+      onDrop={(e) => { e.preventDefault(); if (dragId && dragId !== src.id) moveSource(host, ids, dragId, ids.filter((x) => x !== dragId).indexOf(src.id) + (ids.indexOf(dragId) < i ? 1 : 0)); setDragId(null); setOver(null); }}
+      onKeyDown={(e) => { if (movable && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveSource(host, ids, src.id, i + (e.key === 'ArrowDown' ? 1 : -1)); } }}>
+      <SourceCells client={client} src={src} run={run} search={search} movable={movable} hasTv={hasTv} />
+    </div>
+  );
   return (
-    <section className="sgroup" id="settings-sources">
+    <section className="sgroup span-all" id="settings-sources">
       <h3>Sources</h3>
       <div className="sgroup-card">
-        <SettingRow title="Keep most-used sources in front" hint="Sorts by use over the last 30 days. Sources you drag into place stay put. Applied when the app opens.">
+        <SettingRow title="Keep most-used sources in front" hint="Sorts by use over the last 30 days. Sources you drag into place stay put.">
+          {(prefs.order.length > 0 || prefs.pinned.length > 0) && <button className="btn secondary sm" onClick={() => resetOrder(host)}>Reset order</button>}
           <Switch label="Keep most-used sources in front" checked={prefs.auto} onChange={(v) => setAuto(host, v)} />
         </SettingRow>
-        <div className="srow sub"><span className="muted small">Drag to reorder (or focus a row and press ⌥↑ ⌥↓). Uncheck to hide a source on the streamer; hidden sources stay usable from their own apps (AirPlay, Cast, Roon…).</span>
-          {(prefs.order.length > 0 || prefs.pinned.length > 0) && <button className="link small" onClick={() => resetOrder(host)}>Reset order</button>}</div>
-        {ordered.map((src, i) => (
-          <div key={src.id} className={`srcrow ${dragId === src.id ? 'dragging' : ''}`} tabIndex={0} draggable
-            onDragStart={(e) => { setDragId(src.id); e.dataTransfer.setData('text/plain', src.id); }}
-            onDragEnd={() => setDragId(null)} onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); if (dragId && dragId !== src.id) moveSource(host, ids, dragId, ids.filter((x) => x !== dragId).indexOf(src.id) + (ids.indexOf(dragId) < i ? 1 : 0)); setDragId(null); }}
-            onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveSource(host, ids, src.id, i + (e.key === 'ArrowDown' ? 1 : -1)); } }}>
-            <span className="grip" aria-hidden><IconGrip size={16} /></span>
-            <SourceRow client={client} src={src} run={run} />
+        <div className={`stable ${hasTv ? 'with-tv' : ''}`} role="table" aria-label="Sources">
+          <div role="row" className="st-row st-head">
+            <span /><span role="columnheader">Source</span>
+            <span role="columnheader" title="Shown in the source list on the streamer and in this app">On the streamer</span>
+            <span role="columnheader">In global search</span>
+            {hasTv && <span role="columnheader" title="Lower latency for lip sync">TV optimised</span>}
           </div>
-        ))}
-        {hidden.map((src) => (
-          <div key={src.id} className="srcrow hidden-src"><span className="grip" /><SourceRow client={client} src={src} run={run} /></div>
-        ))}
+          {ordered.map((src, i) => row(src, i, true))}
+          {hidden.map((src, i) => row(src, i, false))}
+        </div>
+        <div className="srow sub"><span className="muted small">Drag rows to reorder the source bar (or focus a row and press ⌥↑ ⌥↓). Hidden sources still work from their own apps (AirPlay, Cast, Roon…).</span></div>
       </div>
     </section>
   );
 }
 
-function SourceRow({ client, src, run }: { client: StreamMagicClient; src: Source; run: Run }) {
+function SourceCells({ client, src, run, search, movable, hasTv }: { client: StreamMagicClient; src: Source; run: Run; search: SearchApi; movable: boolean; hasTv: boolean }) {
   const [name, setName] = useState<string | null>(null);
   const commitName = () => {
     if (name === null) return;
@@ -630,22 +643,31 @@ function SourceRow({ client, src, run }: { client: StreamMagicClient; src: Sourc
     setName(null);
     if (v !== src.name) run(client.setSourceSettings(src.id, { name: v }));
   };
+  const Icon = sourceIcon(src.id, src.name);
+  const sid = SEARCH_FOR_SOURCE[src.id];
+  const { settings, setSettings } = search;
+  const renamed = src.nameable && src.default_name && src.name !== src.default_name;
   return (
-    <div className="source-row">
-      <input type="checkbox" title={src.ui_selectable ? 'Shown in the source list' : 'Hidden'} checked={src.ui_selectable !== false}
-        onChange={(e) => run(client.setSourceSettings(src.id, { ui_selectable: e.target.checked }))} />
-      {src.nameable ? (
-        <input className="source-name" value={name ?? src.name} onChange={(e) => setName(e.target.value)}
-          onBlur={commitName} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setName(null); }} />
-      ) : <span className="source-name fixed">{src.name}</span>}
-      <span className="muted small">{src.description && src.description !== src.name ? src.description : ''}</span>
-      {src.nameable && src.default_name && src.name !== src.default_name
-        ? <button className="link small" onClick={() => run(client.setSourceSettings(src.id, { name: src.default_name! }))}>Reset name</button>
-        : <span />}
-      {src.tv_optimised !== undefined && src.tv_optimised !== 'fixed_off' ? (
-        <label className="small muted tv"><input type="checkbox" checked={src.tv_optimised === 'on'}
-          onChange={(e) => run(client.setSourceSettings(src.id, { tv_optimised: e.target.checked ? 'on' : 'off' }))} /> TV optimised</label>
-      ) : <span />}
-    </div>
+    <>
+      <span className="grip" aria-hidden>{movable && <IconGrip size={16} />}</span>
+      <span className="st-name">
+        <span className="st-icon"><Icon size={18} /></span>
+        {src.nameable ? (
+          <input className="source-name" aria-label={`Name for ${src.default_name ?? src.name}`} value={name ?? src.name} onChange={(e) => setName(e.target.value)}
+            onBlur={commitName} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setName(null); }} />
+        ) : <span className="source-name fixed">{src.name}</span>}
+        {renamed && <button className="link small" onClick={() => run(client.setSourceSettings(src.id, { name: src.default_name! }))}>Reset</button>}
+      </span>
+      <span role="cell"><Switch label={`Show ${src.name} on the streamer`} checked={src.ui_selectable !== false}
+        onChange={(v) => run(client.setSourceSettings(src.id, { ui_selectable: v }))} /></span>
+      <span role="cell">
+        {sid ? <Switch label={`Include ${src.name} in global search`} checked={settings.sources[sid]}
+          onChange={(v) => setSettings({ ...settings, sources: { ...settings.sources, [sid]: v } })} />
+          : <span className="muted small" title={NOT_SEARCHABLE.has(src.id) ? 'Searching this service isn’t supported yet' : 'Inputs and casting have nothing to search'}>{NOT_SEARCHABLE.has(src.id) ? 'Not yet' : '—'}</span>}
+      </span>
+      {hasTv && <span role="cell">{src.tv_optimised !== undefined && src.tv_optimised !== 'fixed_off'
+        ? <Switch label={`TV optimised for ${src.name}`} checked={src.tv_optimised === 'on'} onChange={(v) => run(client.setSourceSettings(src.id, { tv_optimised: v ? 'on' : 'off' }))} />
+        : null}</span>}
+    </>
   );
 }
