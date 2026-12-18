@@ -3,26 +3,32 @@ import http from 'node:http';
 import { WebSocketServer } from 'ws';
 
 export function createMockStreamer() {
+  // Source list and shapes as reported by a real CXN100 SE (API 1.12).
   const sources = [
-    ['SPOTIFY', 'Spotify'], ['AIRPLAY', 'AirPlay'], ['CAST', 'Chromecast'], ['TIDAL', 'TIDAL'],
-    ['QOBUZ', 'Qobuz'], ['ROON', 'Roon Ready'], ['MEDIA_PLAYER', 'Media Library'], ['IR', 'Internet Radio'],
-    ['USB_AUDIO', 'USB Audio'], ['SPDIF_COAX', 'Digital Co-axial'], ['SPDIF_TOSLINK', 'Digital Optical'],
-  ].map(([id, name], i) => ({ id, name, default_name: name, nameable: true, ui_selectable: true, description: name, description_locale: name, preferred_order: i }));
+    ['IR', 'Internet Radio', 'stream.radio', false, 6], ['USB_AUDIO', 'USB Audio', 'digital.usb', true, 4],
+    ['SPDIF_COAX', 'Coax', 'digital.coax', false, 1], ['SPDIF_TOSLINK', 'Optical', 'digital.toslink', false, 2],
+    ['MEDIA_PLAYER', 'Media Library', 'stream.media', false, 14], ['AIRPLAY', 'AirPlay', 'stream.service.airplay', false, 7],
+    ['SPOTIFY', 'Spotify', 'stream.service.spotify', true, 8], ['HDMI1', 'TV (eARC)', 'digital.arc', true, 3],
+    ['BLUETOOTH', 'Bluetooth', 'bluetooth', true, 5], ['CAST', 'Google Cast', 'stream.service.cast', false, 11],
+    ['ROON', 'Roon Ready', 'stream.service.roon', false, 12], ['TIDAL', 'TIDAL Connect', 'stream.service.tidal', true, 9],
+    ['QPLAY', 'QPlay', 'stream.service.qplay', false, 13], ['QOBUZ', 'Qobuz Connect', 'stream.service.qobuz', true, 10],
+  ].map(([id, name, cls, sel, order]) => ({ id, name, default_name: name, class: cls, nameable: false, ui_selectable: sel, ui_screen: 'NOW_PLAYING_FULL', description: name, description_locale: name, preferred_order: order }));
+  const ZONED = new Set(['/zone/state', '/zone/play_state', '/zone/play_state/position', '/zone/now_playing', '/zone/audio', '/zone/audio/output']);
 
   const s = {
-    '/system/info': { name: 'Living Room CXN100', model: 'CXN100', timezone: 'America/New_York', locale: 'en_US', udn: 'uuid:mock', unit_id: 'MOCK0001', api: '1.8' },
+    '/system/info': { name: 'Mock Hi-Fi', model: 'CXN100 SE', timezone: 'America/New_York', locale: 'en_GB', udn: 'mock-udn', unit_id: 'mock0001', api: '1.12', setup: true, max_http_body_size: 524288 },
     '/system/sources': { sources },
-    '/system/power': { power: 'ON' },
+    '/system/power': { power: 'ON', standby_mode: 'NETWORK', auto_power_down: 1200 },
     '/system/display': { brightness: 'bright' },
     '/system/update': { early_update: false, update_available: false, updating: false },
-    '/zone/state': { source: 'SPOTIFY', power: true, pre_amp_mode: true, pre_amp_state: true, volume_percent: 35, volume_db: -45, volume_step: 35, mute: false, cbus: 'off', standby_mode: 'NETWORK', auto_power_down: 1200 },
+    '/zone/state': { source: 'SPOTIFY', power: true, pre_amp_mode: true, pre_amp_state: 'on', volume_percent: 35, volume_db: -45, volume_step: 35, mute: false, cbus: 'off' },
     '/zone/play_state': { state: 'play', presettable: true, position: 42, mode_repeat: 'off', mode_shuffle: 'off',
       metadata: { class: 'stream.service.spotify', source: 'SPOTIFY', title: 'So What', artist: 'Miles Davis', album: 'Kind of Blue', duration: 562, codec: 'Vorbis', sample_rate: 44100, sample_format: '16bit', bitrate: 320, lossless: false, art_url: '' } },
     '/zone/play_state/position': { position: 42 },
-    '/zone/now_playing': { controls: ['pause', 'play', 'play_pause', 'track_next', 'track_previous', 'toggle_shuffle', 'toggle_repeat', 'seek'] },
-    '/zone/audio': { volume_limit_percent: 100, balance: 0, pipeline: 'DSP', tilt_eq: { enabled: false, intensity: 0 },
+    '/zone/now_playing': { state: 'PLAYING', source: { id: 'SPOTIFY', name: 'Spotify' }, allow_apd: false, listening_on: 'Listening on Mock Hi-Fi', controls: ['pause', 'play', 'play_pause', 'track_next', 'track_previous', 'toggle_shuffle', 'toggle_repeat', 'seek'] },
+    '/zone/audio': { volume_limit_percent: 100, balance: 0, tilt_eq: { enabled: false, intensity: 15 },
       user_eq: { enabled: false, bands: [80, 120, 315, 800, 2000, 5000, 8000].map((freq, index) => ({ index, freq, gain: 0, q: index === 0 || index === 6 ? 0.8 : 1.24, filter: index === 0 ? 'LOWSHELF' : index === 6 ? 'HIGHSHELF' : 'PEAKING' })) } },
-    '/zone/audio/output': { outputs: [{ id: 'analogue', name: 'Analogue' }, { id: 'digital', name: 'Digital' }] },
+    '/zone/audio/output': { outputs: [] },
     '/presets/list': { start: 1, end: 99, max_presets: 99, presettable: true, presets: [
       { id: 1, name: 'WBGO Jazz 88.3', type: 'Radio', class: 'stream.radio', state: 'OK', is_playing: false, airable_radio_id: 1001 },
       { id: 2, name: 'BBC Radio 3', type: 'Radio', class: 'stream.radio', state: 'OK', is_playing: false, airable_radio_id: 1002 },
@@ -32,12 +38,13 @@ export function createMockStreamer() {
 
   const subs = new Map(); // ws -> Set(path)
   const log = [];
-  const ok = (path, data) => ({ path, type: 'response', result: 200, message: 'OK', params: data === undefined ? {} : { data } });
+  const body = (path, data) => ({ ...(ZONED.has(path) ? { zone: 'ZONE1' } : {}), ...(data === undefined ? {} : { data }) });
+  const ok = (path, data) => ({ path, type: 'response', result: 200, message: 'OK', params: body(path, data) });
   const err = (path, code, message) => ({ path, type: 'response', result: 400, message: 'Request Failed', params: { code, message } });
 
   function push(path) {
     for (const [ws, paths] of subs) if (paths.has(path) && ws.readyState === 1)
-      ws.send(JSON.stringify({ path, type: 'update', result: 200, message: 'OK', params: { data: s[path] } }));
+      ws.send(JSON.stringify({ path, type: 'update', result: 200, message: 'OK', params: body(path, s[path]) }));
   }
   const set = (path, patch) => { s[path] = { ...s[path], ...patch }; push(path); };
 
@@ -46,7 +53,7 @@ export function createMockStreamer() {
     const p = { ...params };
     if ('update' in p) { // subscription
       if (ws) { if (!subs.has(ws)) subs.set(ws, new Set()); subs.get(ws).add(path); }
-      return null;
+      return path in s ? ok(path, s[path]) : null; // the device answers a subscribe with current state
     }
     delete p.zone; delete p.match;
     const writes = Object.keys(p);
@@ -89,7 +96,12 @@ export function createMockStreamer() {
       if ('source' in p && !sources.some((x) => x.id === p.source)) return err(path, 112, "Invalid 'source' value");
     }
     if (path === '/system/power') {
-      if ('power' in p) set('/zone/state', { power: p.power === 'ON' });
+      if ('power' in p) {
+        const on = p.power === 'ON' || (p.power === 'toggle' && !s['/zone/state'].power);
+        p.power = on ? 'ON' : 'NETWORK';
+        set('/zone/state', { power: on, source: on ? 'SPOTIFY' : 'IDLE' });
+        set('/zone/play_state', on ? { state: 'play' } : { state: 'not_ready' });
+      }
     }
     if (path === '/zone/audio') {
       const a = s[path];
@@ -116,7 +128,7 @@ export function createMockStreamer() {
     const params = Object.fromEntries(u.searchParams);
     for (const k in params) if (/^-?\d+(\.\d+)?$/.test(params[k])) params[k] = Number(params[k]);
     const r = handle(u.pathname.slice(6), params);
-    res.writeHead(r?.result === 200 ? 200 : 400, { 'Content-Type': 'application/json' }).end(JSON.stringify(r));
+    res.writeHead(r?.result ?? 400, { 'Content-Type': 'application/json' }).end(JSON.stringify(r?.params ?? {}));
   });
   const wss = new WebSocketServer({ server, path: '/smoip' });
   wss.on('connection', (ws) => {

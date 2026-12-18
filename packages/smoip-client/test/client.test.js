@@ -19,7 +19,7 @@ const waitFor = async (fn, ms = 2000) => {
 test('connects and loads state', async () => {
   const { mock, client } = await setup();
   assert.equal(client.status, 'connected');
-  assert.equal(client.state.info.model, 'CXN100');
+  assert.equal(client.state.info.model, 'CXN100 SE');
   assert.ok(client.state.sources.length > 5);
   assert.equal(client.state.zone.volume_percent, 35);
   assert.equal(client.state.presets.presets.length, 3);

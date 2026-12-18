@@ -1,6 +1,6 @@
 # StreamMagic local API: research notes
 
-_Status: desk research done 2026-12-18. Not yet verified against our CXN100 SE._
+_Status: desk research done 2026-12-18, then verified read-only against our CXN100 SE (API 1.12, service pack v142-b-017) the same day. Writes not yet exercised._
 
 ## Summary
 
@@ -50,11 +50,33 @@ Volume note: setting volume needs **Pre-Amp mode** on (or Control Bus to a Cambr
 which only supports step up/down). Power-on over the network needs **Network standby**,
 not Eco.
 
+## What the CXN100 SE probe added (2026-12-18)
+
+* All 12 known read resources answer over HTTP GET. The body is `{"zone":"ZONE1","data":{...}}`
+  (`zone` only on zone resources); over WebSocket that object is the `params`.
+* `/spec` exists for system/info, system/power, system/display, zone/state, zone/audio,
+  zone/play_control and presets. Highlights: `power` accepts `ON, ECO_MODE, NETWORK, default,
+  toggle`; `auto_power_down` 0 to 7200 s; `volume_db` is read-only, -95 to 0; 14 source ids
+  (IR, USB_AUDIO, SPDIF_COAX, SPDIF_TOSLINK, MEDIA_PLAYER, AIRPLAY, SPOTIFY, HDMI1,
+  BLUETOOTH, CAST, ROON, TIDAL, QPLAY, QOBUZ); user EQ has 7 bands and 8 filter types.
+* In standby, `zone/state.source` is `IDLE`, `power` false, and `now_playing` carries a
+  prompt (`"Standby"`) plus `listening_on`. `pre_amp_state` is the string `"on"`, not a bool.
+* New read endpoints: `system/network` (IP config), `system/upnp` (UPnP description URL on
+  port 8050), `system/services` (Qobuz, TIDAL, Amazon, Deezer), `queue/list`.
+* The built-in admin page (`http://<ip>/`) uses only the WebSocket. It also references
+  `presets/delete`, `presets/rename`, `queue/add`, `system/sources/<ID>`,
+  `system/network/wireless` (scan), `system/restart` and `system/factory_reset`
+  (both take `perform:true`; the probe deliberately never touches them).
+* A subscribe is answered immediately with the current state, then `update` pushes follow.
+* mDNS: there's no StreamMagic service type. The unit advertises `<name>._http._tcp` on
+  port 80 plus AirPlay (7000), Spotify Connect and Google Cast (8009).
+  Discovery = browse `_http._tcp`, then confirm with `GET /smoip/system/info`.
+
 ## Gaps (what the official app does that we haven't mapped yet)
 
-Library / queue browsing (UPnP media servers, USB), streaming-service browsing (Tidal,
-Qobuz), saving presets, source renaming, network settings, multi-room grouping. These are
-what `tools/probe.py` and, if needed, a capture of the app's WebSocket traffic will fill in.
+Media-library browsing (UPnP servers), streaming-service browsing (TIDAL, Qobuz), saving
+presets, and the parameters of `queue/add`, `presets/rename` and `system/sources/<ID>`.
+Next step for those: capture the StreamMagic app's WebSocket traffic while using each feature.
 
 ## Sources
 

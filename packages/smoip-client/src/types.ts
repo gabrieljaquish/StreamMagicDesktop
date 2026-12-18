@@ -18,6 +18,8 @@ export interface Info {
   udn?: string;
   unit_id?: string;
   api?: string;
+  versions?: { component: string; version: string }[];
+  [k: string]: unknown;
 }
 
 export interface Source {
@@ -29,17 +31,22 @@ export interface Source {
   description?: string;
   description_locale?: string;
   preferred_order?: number;
+  class?: string;
+  ui_screen?: string;
+  [k: string]: unknown;
 }
 
 export type ControlBusMode = 'amplifier' | 'receiver' | 'off';
 export type StandbyMode = 'ECO_MODE' | 'NETWORK';
-export type DisplayBrightness = 'bright' | 'dim' | 'off' | 'none';
+export type DisplayBrightness = 'bright' | 'dim' | 'off';
 
 export interface ZoneState {
+  /** Source id, or 'IDLE' when the unit is in standby. */
   source: string;
   power: boolean;
   pre_amp_mode?: boolean;
-  pre_amp_state?: boolean;
+  /** The CXN100 SE reports a string ('on'); older docs say boolean. */
+  pre_amp_state?: boolean | string;
   volume_step?: number;
   volume_db?: number;
   volume_percent?: number;
@@ -84,7 +91,15 @@ export type TransportControl =
   | 'pause' | 'play' | 'play_pause' | 'toggle_shuffle' | 'toggle_repeat'
   | 'track_next' | 'track_previous' | 'seek' | 'stop';
 
-export interface NowPlaying { controls?: TransportControl[] }
+export interface NowPlaying {
+  /** e.g. 'PROMPT' when idle. */
+  state?: string;
+  source?: { id: string; name: string };
+  allow_apd?: boolean;
+  listening_on?: string;
+  prompt?: { name: string; text: string; text_locale?: string };
+  controls?: TransportControl[];
+}
 
 export interface Output { id: string; name: string }
 export interface AudioOutput { outputs?: Output[] }
@@ -116,6 +131,7 @@ export type EQFilter =
 export interface EQBand { index: number; filter?: EQFilter; freq?: number; gain?: number; q?: number }
 
 export interface Audio {
+  digital_outputs?: boolean;
   digital_filter?: string;
   phase_invert?: boolean;
   volume_limit_percent?: number;

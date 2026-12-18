@@ -256,7 +256,15 @@ export class StreamMagicClient {
       PATHS.info, PATHS.sources, PATHS.zoneState, PATHS.playState, PATHS.position, PATHS.nowPlaying,
       PATHS.audio, PATHS.audioOutput, PATHS.display, PATHS.update, PATHS.presets,
     ];
-    for (const p of paths) await this.send(p, { update: 100, zone: ZONE });
+    // The device answers a subscribe with a normal response carrying current state. Wait for
+    // those, or a stray subscribe response could be taken as the answer to a later command.
+    await Promise.allSettled(paths.map((p) => this.request(p, { update: 100, zone: ZONE })));
+  }
+
+  /** True when the unit is in (network or eco) standby. */
+  get inStandby(): boolean {
+    const z = this.state.zone;
+    return !!z && (z.power === false || z.source === 'IDLE');
   }
 
   /** Current position in seconds, interpolated while playing. */
