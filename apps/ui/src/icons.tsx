@@ -52,8 +52,10 @@ export const IconBars = make(<><path d="M4 10v4" /><path d="M8 6v12" /><path d="
 export const IconWaves = make(<><path d="M2 7c.6.5 1.2 1 2.5 1C7 8 7 6 9.5 6c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 17c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /></>);
 /** Vinyl record (used for Qobuz). */
 export const IconVinyl = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="2" /><path d="M6 12a6 6 0 0 1 6-6" /><path d="M18 12a6 6 0 0 1-6 6" /></>);
-/** Cable plug (coax and optical inputs). */
-export const IconCable = make(<><path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1" /><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9" /><path d="M21 21v-2h-4" /><path d="M3 5h4V3" /><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3" /></>);
+/** Coaxial digital input: an RCA plug with its centre pin. */
+export const IconCoax = make(<><path d="M12 22v-4" /><rect x="8" y="11" width="8" height="7" rx="1.5" /><path d="M10 14.5h4" /><path d="M9.5 11V6.5h5V11" /><path d="M12 6.5V2" /></>);
+/** Optical (TOSLINK) input: the chamfered square plug, with light coming out of it. */
+export const IconOptical = make(<><path d="M12 22v-4" /><rect x="7.5" y="11" width="9" height="7" rx="1.5" /><path d="M9 11V8l1.5-1.5h3L15 8v3" /><path d="M12 4.5V2" /><path d="m8.5 4 1 1" /><path d="m15.5 4-1 1" /></>);
 /** Concentric rings (Roon Ready). */
 export const IconRings = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>);
 export const IconPhone = make(<><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></>);
@@ -61,7 +63,7 @@ export const IconPhone = make(<><rect x="5" y="2" width="14" height="20" rx="2" 
 /** Pick a generic glyph for a streamer source by its id or name (never a service logo). */
 export function sourceIcon(id: string, name = ''): (p: P) => React.ReactElement {
   const byId: Record<string, (p: P) => React.ReactElement> = {
-    IR: IconRadio, HDMI1: IconTv, USB_AUDIO: IconUsb, SPDIF_COAX: IconCable, SPDIF_TOSLINK: IconCable,
+    IR: IconRadio, HDMI1: IconTv, USB_AUDIO: IconUsb, SPDIF_COAX: IconCoax, SPDIF_TOSLINK: IconOptical,
     MEDIA_PLAYER: IconServer, AIRPLAY: IconAirplay, CAST: IconChromecast, SPOTIFY: IconBars, TIDAL: IconWaves,
     QOBUZ: IconVinyl, ROON: IconRings, QPLAY: IconPhone, BLUETOOTH: IconBluetooth,
   };
@@ -70,7 +72,8 @@ export function sourceIcon(id: string, name = ''): (p: P) => React.ReactElement 
   if (/radio|iradio|podcast/.test(s)) return IconRadio;
   if (/hdmi|tv|arc/.test(s)) return IconTv;
   if (/usb/.test(s)) return IconUsb;
-  if (/optic|toslink|spdif|coax|digital/.test(s)) return IconCable;
+  if (/optic|toslink/.test(s)) return IconOptical;
+  if (/spdif|coax|digital/.test(s)) return IconCoax;
   if (/bluetooth|bt/.test(s)) return IconBluetooth;
   if (/spotify/.test(s)) return IconBars;
   if (/tidal/.test(s)) return IconWaves;
