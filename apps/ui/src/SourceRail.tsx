@@ -129,9 +129,9 @@ export function railLabel(name: string) {
 /** An official logo, unaltered: the white file on dark themes, the black file on light ones. */
 export function BrandMark({ logo }: { logo: BrandLogo }) {
   return (
-    <span className={`brand-mark ${logo.kind}`} style={{ height: logo.height }} aria-hidden>
-      <img className="on-dark" src={logo.dark} alt="" height={logo.height} draggable={false} />
-      <img className="on-light" src={logo.light} alt="" height={logo.height} draggable={false} />
+    <span className={`brand-mark ${logo.kind}`} style={logo.kind === 'full' ? { ['--logo-h' as string]: `${logo.height}px` } : { height: logo.height }} aria-hidden>
+      <img className="on-dark" src={logo.dark} alt="" draggable={false} />
+      <img className="on-light" src={logo.light} alt="" draggable={false} />
     </span>
   );
 }
