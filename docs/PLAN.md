@@ -35,3 +35,10 @@ MVP features: connect by IP/hostname (mDNS discovery later), now playing with ar
 transport controls, volume/mute, source select, presets, live updates via subscription.
 Then: EQ and audio settings, display/standby settings, radio by URL, library browsing
 once Phase 2 maps it.
+
+## Platform priority
+1. macOS (desktop app, menu bar, Now Playing / media keys)
+2. Web app (relay + browser UI)
+3. Windows (desktop app)
+4. Basic Linux distro support (desktop app / relay)
+5. Other systems (Chromebook etc., via the web app)
