@@ -7,6 +7,8 @@ import spotifyIconWhite from './spotify/icon-white.svg';
 import spotifyIconBlack from './spotify/icon-black.svg';
 import tidalFullWhite from './tidal/full-white.png';
 import tidalFullBlack from './tidal/full-black.png';
+import qobuzFullWhite from './qobuz/full-white.png';
+import qobuzFullBlack from './qobuz/full-black.png';
 
 export interface BrandLogo {
   /** Logo for dark backgrounds. */
@@ -22,4 +24,5 @@ export interface BrandLogo {
 export const BRAND_LOGOS: Record<string, BrandLogo> = {
   SPOTIFY: { dark: spotifyIconWhite, light: spotifyIconBlack, kind: 'icon', height: 22 },
   TIDAL: { dark: tidalFullWhite, light: tidalFullBlack, kind: 'full', height: 15 },
+  QOBUZ: { dark: qobuzFullWhite, light: qobuzFullBlack, kind: 'full', height: 32 },
 };
