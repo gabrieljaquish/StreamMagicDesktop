@@ -5,10 +5,11 @@ import {
   type ResultKind, type SearchProgress, type SearchResult, type ServerStatus, type SourceId,
 } from '@streamsorcerer/search';
 import type { SearchApi } from './useSearch';
+import { IconChevronRight, IconDisc, IconHistory, IconList, IconMusic, IconPlay, IconRadio, IconSearch, IconUser } from './icons';
 
 type Run = (p: Promise<unknown> | undefined) => void;
 
-const KIND_ICON: Record<ResultKind, string> = { artist: '👤', album: '💿', song: '♪', playlist: '☰', station: '📻' };
+const KIND_ICON: Record<ResultKind, (p: { size?: number }) => React.ReactElement> = { artist: IconUser, album: IconDisc, song: IconMusic, playlist: IconList, station: IconRadio };
 const KIND_ORDER: ResultKind[] = ['artist', 'album', 'song', 'playlist', 'station'];
 const PLURAL: Record<ResultKind, string> = { artist: 'Artists', album: 'Albums', song: 'Songs', playlist: 'Playlists', station: 'Radio Stations' };
 
@@ -33,7 +34,7 @@ function Thumb({ r }: { r: SearchResult }) {
   const [broken, setBroken] = useState(false);
   return r.artUrl && !broken
     ? <img className="sr-thumb" src={r.artUrl} alt="" loading="lazy" onError={() => setBroken(true)} />
-    : <span className="sr-thumb sr-icon" aria-hidden>{KIND_ICON[r.kind]}</span>;
+    : <span className={`sr-thumb sr-icon k-${r.kind}`} aria-hidden>{React.createElement(KIND_ICON[r.kind], { size: 18 })}</span>;
 }
 
 function ResultRow({ r, active, onAct, onHover }: { r: SearchResult; active?: boolean; onAct(): void; onHover?(): void }) {
@@ -53,7 +54,7 @@ function ResultRow({ r, active, onAct, onHover }: { r: SearchResult; active?: bo
         <span className={`sr-source s-${r.source}`} title={r.origin}>{SOURCE_LABEL[r.source]}</span>
         {r.quality && <span className="muted small">{r.quality}</span>}
       </span>
-      <span className="sr-action" aria-hidden>{playable ? '▶' : '›'}</span>
+      <span className="sr-action" aria-hidden>{playable ? <IconPlay size={14} /> : <IconChevronRight size={16} />}</span>
     </div>
   );
 }
@@ -111,9 +112,9 @@ export function SearchBox({ api, run, onShowAll, nothingEnabled }: { api: Search
   return (
     <div className="searchbox" role="combobox" aria-expanded={open} aria-haspopup="listbox">
       <div className="sb-field">
-        <span className="sb-icon" aria-hidden>⌕</span>
+        <span className="sb-icon" aria-hidden><IconSearch size={16} /></span>
         {ghost && <span className="sb-ghost" aria-hidden><span className="sb-typed">{value}</span>{ghost.slice(value.length)}</span>}
-        <input ref={input} type="search" placeholder={nothingEnabled ? 'Search is off: turn on a source in Settings' : 'Search artists, albums, songs, playlists, radio…'}
+        <input ref={input} type="search" placeholder={nothingEnabled ? 'Search is off: turn on a source in Settings' : 'Search artists, albums, songs, radio…'}
           value={value} spellCheck={false} autoComplete="off" aria-autocomplete="both"
           onChange={(e) => { setValue(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
         <kbd className="sb-kbd muted small">⌘K</kbd>
@@ -125,7 +126,7 @@ export function SearchBox({ api, run, onShowAll, nothingEnabled }: { api: Search
               <div className="sb-head muted small">Recent searches</div>
               {api.recent.map((q, i) => (
                 <div key={q} className={`sr-row recent ${i === active ? 'active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setValue(q)}>
-                  <span className="sr-thumb sr-icon">↺</span><span className="sr-main"><span className="sr-title">{q}</span></span>
+                  <span className="sr-thumb sr-icon"><IconHistory size={16} /></span><span className="sr-main"><span className="sr-title">{q}</span></span>
                 </div>
               ))}
             </>
@@ -243,8 +244,7 @@ export function SearchSourcesPane({ api, state }: { api: SearchApi; state: Devic
 
   return (
     <section className="search-sources">
-      <div className="setting"><span>Search sources</span>
-        <span className="muted small">Choose what the search box at the top looks through</span></div>
+      <p className="muted small ss-intro">Choose what the search box at the top looks through.</p>
       <div className="ss-grid">
         <span className="muted small">Source</span><span className="muted small">On the streamer</span><span className="muted small">In global search</span>
 
