@@ -1,5 +1,6 @@
 mod discovery;
 mod media;
+mod ssdp;
 
 use tauri::{Manager, WindowEvent};
 #[cfg(target_os = "macos")]
@@ -7,7 +8,9 @@ use tauri::RunEvent;
 
 /// The UI talks to the streamer through tauri-plugin-websocket, which opens the
 /// socket from Rust. That avoids the webview's CORS and mixed-content rules and
-/// lets us send the Origin header the device requires.
+/// lets us send the Origin header the device requires. Global search uses
+/// tauri-plugin-http the same way: SOAP to media servers and the streamer's UPnP
+/// player, and the radio directory, none of which a webview could reach itself.
 ///
 /// Closing the window only hides it, so the menu-bar player (created from the UI,
 /// see apps/ui/src/tray.ts) keeps working. Quit from the menu-bar menu or Cmd+Q.
@@ -16,7 +19,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_websocket::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![media::media_update, discovery::discover_streamers])
+        .plugin(tauri_plugin_http::init())
+        .invoke_handler(tauri::generate_handler![media::media_update, discovery::discover_streamers, ssdp::discover_media_servers])
         .setup(|app| {
             media::init(app.handle());
             #[cfg(target_os = "macos")]

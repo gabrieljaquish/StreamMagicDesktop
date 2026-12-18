@@ -5,6 +5,8 @@ import { isTauri, discoverStreamers, pinnedDevice, type FoundStreamer } from './
 import { useTray, TRAY_TITLE_KEY } from './tray';
 import { useSystemMedia } from './media';
 import { useAboutPanel, AboutPanel } from './About';
+import { useSearch, type SearchApi } from './useSearch';
+import { SearchBox, SearchResults, SearchSourcesPane } from './Search';
 
 const HOST_KEY = 'streamsorcerer.host';
 
@@ -15,6 +17,9 @@ export function App() {
   useTray(client, state, status === 'connected');
   useSystemMedia(client, state, host);
   const about = useAboutPanel();
+  const search = useSearch(client, state);
+  const [resultsFor, setResultsFor] = useState<string | null>(null);
+  const searchOff = !Object.values(search.settings.sources).some(Boolean);
   // Keyboard: space play/pause, up/down volume, M mute (ignored while typing in a field).
   useEffect(() => {
     if (!client) return;
@@ -54,6 +59,7 @@ export function App() {
           <strong>{state.info?.name ?? host}</strong>
           <span className="muted">{state.info?.model}{status !== 'connected' ? ` · ${status}…` : ''}</span>
         </div>
+        <SearchBox api={search} run={run} onShowAll={setResultsFor} nothingEnabled={searchOff} />
         <div className="row">
           <button
             className={`icon ${state.zone?.power ? 'on' : ''}`}
@@ -68,13 +74,14 @@ export function App() {
 
       <nav className="tabs">
         {(['sources', 'presets', 'settings'] as const).map((t) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+          <button key={t} className={tab === t && !resultsFor ? 'active' : ''} onClick={() => { setResultsFor(null); setTab(t); }}>{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
       </nav>
       <main className="panel">
-        {client && tab === 'sources' && <Sources client={client} state={state} run={run} />}
-        {client && tab === 'presets' && <Presets client={client} state={state} host={host} run={run} />}
-        {client && tab === 'settings' && <Settings client={client} state={state} run={run} />}
+        {resultsFor && <SearchResults api={search} run={run} query={resultsFor} onQuery={setResultsFor} onClose={() => setResultsFor(null)} />}
+        {!resultsFor && client && tab === 'sources' && <Sources client={client} state={state} run={run} />}
+        {!resultsFor && client && tab === 'presets' && <Presets client={client} state={state} host={host} run={run} />}
+        {!resultsFor && client && tab === 'settings' && <Settings client={client} state={state} run={run} search={search} />}
       </main>
       {toast && <div className="toast">{toast}</div>}
     </div>
@@ -266,7 +273,7 @@ function Presets({ client, state, host, run }: PanelProps & { host: string }) {
   );
 }
 
-function Settings({ client, state, run }: PanelProps) {
+function Settings({ client, state, run, search }: PanelProps & { search: SearchApi }) {
   const a = state.audio;
   const z = state.zone;
   const bands = a?.user_eq?.bands ?? [];
@@ -363,6 +370,8 @@ function Settings({ client, state, run }: PanelProps) {
       )}
 
       <SourcesPane client={client} sources={state.sources} run={run} />
+
+      <SearchSourcesPane api={search} state={state} />
 
       {isTauri && <TraySetting />}
 

@@ -43,3 +43,29 @@ test('discover endpoint returns streamers', async () => {
     assert.deepEqual(await r.json(), [{ host: '10.0.0.5', name: 'Hi-Fi', model: 'CXN100 SE' }]);
   } finally { await relay.close(); }
 });
+
+test('search API: fetch is limited to the LAN and the radio directory', async () => {
+  const { isAllowedFetch } = await import('../search.js');
+  for (const u of ['http://10.0.20.12:8050/x/description.xml', 'http://nas.local:9790/cd', 'https://de2.api.radio-browser.info/json/stations/search?name=x'])
+    assert.ok(isAllowedFetch(u), u);
+  for (const u of ['https://10.0.20.12/', 'http://example.com/', 'https://evil.com/?x=.api.radio-browser.info', 'file:///etc/passwd', 'http://user:pw@10.0.0.1/', 'https://de2.api.radio-browser.info:8443/'])
+    assert.ok(!isAllowedFetch(u), u);
+});
+
+test('search API: relays SOAP to a LAN media server', async () => {
+  const { createMockUpnp } = await import('@streamsorcerer/mock-streamer/upnp.js');
+  const nas = createMockUpnp(); await nas.listen();
+  const relay = createRelay({ log: () => {}, searchApi: { discover: async ({ host }) => [`found:${host ?? 'multicast'}`] } });
+  const rport = await relay.listen(0);
+  try {
+    const r = await (await fetch(`http://127.0.0.1:${rport}/api/fetch`, { method: 'POST', body: JSON.stringify({
+      url: nas.descriptionUrl.replace('/description.xml', '/cd'), method: 'POST',
+      headers: { 'Content-Type': 'text/xml', SOAPAction: '"urn:schemas-upnp-org:service:ContentDirectory:1#GetSearchCapabilities"' }, body: '<x/>',
+    }) })).json();
+    assert.equal(r.status, 200);
+    assert.match(r.text, /SearchCaps>dc:title/);
+    const blocked = await fetch(`http://127.0.0.1:${rport}/api/fetch`, { method: 'POST', body: JSON.stringify({ url: 'http://example.com/' }) });
+    assert.equal(blocked.status, 403);
+    assert.deepEqual(await (await fetch(`http://127.0.0.1:${rport}/api/media-servers?host=10.0.20.5`)).json(), ['found:10.0.20.5']);
+  } finally { await relay.close(); await nas.close(); }
+});

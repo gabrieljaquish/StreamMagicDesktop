@@ -2,7 +2,8 @@
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 
-export function createMockStreamer() {
+/** `upnpDescriptionUrl`: where the streamer's own UPnP player (renderer + USB library) lives; see upnp.js. */
+export function createMockStreamer({ upnpDescriptionUrl } = {}) {
   // Source list and shapes as reported by a real CXN100 SE (API 1.12).
   const sources = [
     ['IR', 'Internet Radio', 'stream.radio', false, 6], ['USB_AUDIO', 'USB Audio', 'digital.usb', true, 4],
@@ -39,6 +40,11 @@ export function createMockStreamer() {
     '/system/sleep_timer': { active: false, duration: 0, remaining: 0, volume_ramp: 0, update_interval: 0 },
     '/system/zones': { zones: [{ id: 'ZONE1', name: 'Zone1' }] },
     '/queue/info': { total: 0, id_array_token: 0 },
+    '/system/upnp': { devices: upnpDescriptionUrl ? [{ model: 'CXN100 SE', name: 'Mock Hi-Fi', manufacturer: 'Cambridge Audio', udn: 'mock-udn', description_url: upnpDescriptionUrl }] : [] },
+    '/system/services': { services: [
+      { service_id: 'amazon', supported: true, app_visible: false, version: 2 }, { service_id: 'qobuz', supported: true, app_visible: true, version: 2 },
+      { service_id: 'tidal', supported: true, app_visible: true, version: 2 }, { service_id: 'deezer', supported: true, app_visible: false, version: 1 },
+    ] },
     '/presets/list': { start: 1, end: 99, max_presets: 99, presettable: true, presets: [
       { id: 1, name: 'WBGO Jazz 88.3', type: 'Radio', class: 'stream.radio', state: 'OK', is_playing: false, airable_radio_id: 1001 },
       { id: 2, name: 'BBC Radio 3', type: 'Radio', class: 'stream.radio', state: 'OK', is_playing: false, airable_radio_id: 1002 },

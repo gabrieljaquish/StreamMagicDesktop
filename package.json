@@ -6,7 +6,7 @@
   "type": "module",
   "workspaces": ["packages/*", "apps/*", "tools/*"],
   "scripts": {
-    "build": "npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/ui && npm run build -w @streamsorcerer/relay",
+    "build": "npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/search && npm run build -w @streamsorcerer/ui && npm run build -w @streamsorcerer/relay",
     "dev": "npm run dev -w @streamsorcerer/ui",
     "mock": "npm start -w @streamsorcerer/mock-streamer",
     "relay": "npm start -w @streamsorcerer/relay",

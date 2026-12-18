@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core APIs plus WebSocket access to the streamer.",
+  "description": "Main window: core APIs, WebSocket access to the streamer, and HTTP for global search (LAN media servers and the streamer's UPnP player over http, the radio-browser.info directory).",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -13,6 +13,7 @@
     "core:window:allow-set-focus",
     "core:window:allow-unminimize",
     "websocket:default",
+    { "identifier": "http:default", "allow": [{ "url": "http://*:*" }, { "url": "https://*.api.radio-browser.info" }] },
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://github.com/*" }] }
   ]
 }

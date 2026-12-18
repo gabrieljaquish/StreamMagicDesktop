@@ -13,7 +13,10 @@ This is what the StreamMagic phone app offers today.
 
 ## Decisions so far (Gabe, 2026-12-18)
 
-* **Proof of concept = local media + Spotify.** TIDAL, Qobuz and radio come later.
+* **Built first (v1): network media servers, the streamer's USB drive, and internet radio.**
+  Gabe has no music server, and streaming-service search depends on keys and play commands
+  we don't have, so Spotify, TIDAL and Qobuz are left for later. (An earlier plan put
+  local media + Spotify first.) Implementation: `packages/search`, see "What v1 does" below.
 * **One global search box at the top of the app.** Typing gives predictive,
   auto-completing suggestions across every source that is enabled for global search.
 * **Every suggestion says what it is:** Artist, Album, Song, Playlist or Radio Station
@@ -23,6 +26,36 @@ This is what the StreamMagic phone app offers today.
   2. *In global search*: the source is included in StreamSorcerer's search box.
   The second toggle can only be switched on when the first is on. Example: Qobuz stays
   enabled on the streamer but is left out of global search because it is slow.
+
+## What v1 does (implemented)
+
+* **`packages/search`** (TypeScript, shared by desktop and web): a provider per source, a fan-out
+  engine with per-source progress, ranking, de-duplication, inline completion, and a player.
+  * *Network media servers:* discovered with SSDP (multicast, or unicast to an address the user
+    types, which crosses VLANs) or added by description URL. Search uses ContentDirectory
+    `Search` when the server supports it; otherwise the library is walked once with `Browse`
+    and searched locally (re-walked when `SystemUpdateID` changes).
+  * *USB drive on the streamer:* the streamer's own ContentDirectory (port 8050, URL from
+    `/smoip/system/upnp`). It reports no search support, so it is always indexed. It was empty
+    in the 2026-12-18 probe (no drive plugged in); **that a USB drive shows up there is a
+    hypothesis to confirm with a drive in.**
+  * *Internet radio:* radio-browser.info (mirrors tried in turn) plus radio presets on the unit.
+  * *Playback:* stations via `/stream/radio` (or preset recall); songs, albums and playlists via
+    the streamer's AVTransport (`SetAVTransportURI` + `Play`, next track queued with
+    `SetNextAVTransportURI`, followed by polling `GetPositionInfo`). **Not yet tried on the real
+    streamer** (needs Gabe's OK, amp off).
+* **Desktop:** HTTP through `tauri-plugin-http` (scope: any `http://` host, and
+  `https://*.api.radio-browser.info`), SSDP in Rust (`src-tauri/src/ssdp.rs`).
+* **Web:** the relay adds `POST /api/fetch` (LAN `http://` hosts and the radio directory only)
+  and `GET /api/media-servers[?host=]`.
+* **UI:** search box in the top bar (⌘K / Ctrl+K), dropdown with a top result and a mix of
+  types, every row labelled Artist / Album / Song / Playlist / Radio Station plus its source,
+  ghost-text completion (Tab or →), Enter for the full results page with type and source
+  filters. Settings → Search sources has "On the streamer" and "In global search" columns;
+  media servers, USB and radio are built in, Spotify/TIDAL/Qobuz show the streamer's state with
+  the search toggle disabled.
+* **Dev:** `npm run mock` now also serves a fake streamer UPnP player with a USB library
+  (`:8050`) and a fake NAS (`:9790`, add `http://127.0.0.1:9790/description.xml` in Settings).
 
 ## The one fact that shapes everything
 
