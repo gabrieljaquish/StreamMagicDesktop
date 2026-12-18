@@ -16,6 +16,12 @@ a NAS, Plex, Jellyfin, MinimServer, Asset...). Status: first version, Dec 2026.
 
 ## How it works
 
+Everything comes from the sources' own APIs (UPnP ContentDirectory on the server or the
+streamer). StreamSorcerer keeps no library of its own: what it reads is held in memory as a
+cache so lists are quick, is dropped when the app closes, and is re-read when the server says
+its library changed. Only your settings (which servers, last view) are saved. See the
+README's Scope section.
+
 * The Albums, Artists and Songs views come from the same index global search uses
   (`UpnpSearchProvider.catalog()`): one Browse walk of the server, refreshed when its
   `SystemUpdateID` changes (a replugged USB drive is picked up within seconds).

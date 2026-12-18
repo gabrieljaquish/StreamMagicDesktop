@@ -213,8 +213,9 @@ One row per source:
   * tracks: `upnp:class derivedfrom "object.item.audioItem" and (dc:title contains "…" or upnp:artist contains "…")`
   Parse the DIDL-Lite response for `dc:title`, `upnp:artist`, `upnp:album`,
   `upnp:albumArtURI`, and `res` (URL, `protocolInfo`, `bitsPerSample`, `sampleFrequency`).
-* **No search support:** walk `Browse` once in the background, keep a local index
-  (SQLite in Tauri, a JSON file in the relay), refresh on `SystemUpdateID` change.
+* **No search support:** walk `Browse` once in the background, keep the result in
+  memory as a cache (never written to disk, per the README's Scope), refresh on
+  `SystemUpdateID` change. A real library database belongs in a media server, not here.
 * **Play:** three candidate routes, in order of preference:
   1. SMOIP `queue/add` then `zone/play_control` (the app's own path; parameters unknown,
      the admin page references `queue/add`, `queue/list` exists and says it is for media
