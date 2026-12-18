@@ -35,12 +35,12 @@ const LEVELS: Record<SignalQuality['level'], { label: string; color: string }> =
   1: { label: 'Poor – check network connection', color: '#e0453a' },
 };
 
-/** Rating thresholds on the 0-100 score. */
+/** Rating bands on the 0-100 score: 80+ / 65+ / 50+ / 35+ / below. */
 export function levelFromScore(score: number): SignalQuality['level'] {
-  if (score >= 83) return 5;
-  if (score >= 67) return 4;
-  if (score >= 55) return 3;
-  if (score >= 42) return 2;
+  if (score >= 80) return 5;
+  if (score >= 65) return 4;
+  if (score >= 50) return 3;
+  if (score >= 35) return 2;
   return 1;
 }
 
