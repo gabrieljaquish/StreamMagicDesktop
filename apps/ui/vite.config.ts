@@ -10,7 +10,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/smoip': { target: relay, ws: true } },
+    proxy: { '/smoip': { target: relay, ws: true }, '/api': { target: relay }, '/config.json': { target: relay } },
   },
   build: { outDir: 'dist', target: 'es2021' },
 });

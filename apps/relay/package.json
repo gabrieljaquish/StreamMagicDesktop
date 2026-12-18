@@ -10,5 +10,8 @@
     "build": "echo 'relay: nothing to build'",
     "test": "node --test test/*.test.js"
   },
-  "dependencies": { "ws": "^8.18.0" }
+  "dependencies": {
+    "multicast-dns": "^7.2.5",
+    "ws": "^8.18.0"
+  }
 }

@@ -1,3 +1,4 @@
+mod discovery;
 mod media;
 
 use tauri::{Manager, WindowEvent};
@@ -14,7 +15,7 @@ use tauri::RunEvent;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_websocket::init())
-        .invoke_handler(tauri::generate_handler![media::media_update])
+        .invoke_handler(tauri::generate_handler![media::media_update, discovery::discover_streamers])
         .setup(|app| {
             media::init(app.handle());
             Ok(())

@@ -34,3 +34,12 @@ test('refuses public hosts', async () => {
   await new Promise((r) => ws.on('error', r));
   await relay.close();
 });
+
+test('discover endpoint returns streamers', async () => {
+  const relay = createRelay({ log: () => {}, discover: async () => [{ host: '10.0.0.5', name: 'Hi-Fi', model: 'CXN100 SE' }] });
+  const port = await relay.listen(0);
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/discover`);
+    assert.deepEqual(await r.json(), [{ host: '10.0.0.5', name: 'Hi-Fi', model: 'CXN100 SE' }]);
+  } finally { await relay.close(); }
+});

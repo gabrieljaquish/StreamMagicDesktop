@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { resolveArtUrl, formatQuality, EQ_PRESETS, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@smd/smoip-client';
 import { useDevice, useRunner, useTick } from './useDevice';
-import { isTauri } from './transport';
+import { isTauri, discoverStreamers, pinnedDevice, type FoundStreamer } from './transport';
 import { useTray, TRAY_TITLE_KEY } from './tray';
 import { useSystemMedia } from './media';
 
@@ -13,9 +13,30 @@ export function App() {
   const { run, toast } = useRunner();
   useTray(client, state, status === 'connected');
   useSystemMedia(client, state, host);
+  // Keyboard: space play/pause, up/down volume, M mute (ignored while typing in a field).
+  useEffect(() => {
+    if (!client) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+      const z = client.state.zone;
+      if (e.key === ' ') { e.preventDefault(); run(client.togglePlay()); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const d = e.key === 'ArrowUp' ? 1 : -1;
+        run(z?.pre_amp_mode ? client.setVolume((z.volume_percent ?? 0) + 2 * d) : client.volumeStep(d));
+      } else if (e.key === 'm' || e.key === 'M') run(client.setMute(!z?.mute));
+      else if (e.key === 'ArrowRight' && e.shiftKey) run(client.next());
+      else if (e.key === 'ArrowLeft' && e.shiftKey) run(client.previous());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [client]);
   const [tab, setTab] = useState<'sources' | 'presets' | 'settings'>('presets');
 
   const connect = (h: string) => { localStorage.setItem(HOST_KEY, h); setHost(h); };
+  // Web app behind a relay pinned to one streamer: connect straight away.
+  useEffect(() => { if (!host) pinnedDevice().then((d) => { if (d) connect(d); }); }, []);
   const forget = () => { localStorage.removeItem(HOST_KEY); setHost(null); };
 
   if (!host || (!client) || (status === 'disconnected' && error)) {
@@ -59,10 +80,29 @@ export function App() {
 
 function ConnectScreen({ initial, error, onConnect }: { initial: string; error: string | null; onConnect(h: string): void }) {
   const [v, setV] = useState(initial);
+  const [found, setFound] = useState<FoundStreamer[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const search = () => {
+    setSearching(true); setSearchError(null);
+    discoverStreamers().then(setFound, (e) => setSearchError(String(e?.message ?? e))).finally(() => setSearching(false));
+  };
+  useEffect(search, []);
   return (
     <div className="connect">
       <h1>StreamMagic Desktop</h1>
-      <p className="muted">Enter your streamer's IP address or hostname. You'll find it in the StreamMagic app under Settings.</p>
+      <div className="found">
+        <div className="row"><strong>Streamers on your network</strong>
+          <button className="link" onClick={search} disabled={searching}>{searching ? 'Searching…' : 'Search again'}</button></div>
+        {found?.map((f) => (
+          <button key={f.host} className="device-pick" onClick={() => onConnect(f.host)}>
+            <span>{f.name}</span><span className="muted small">{f.model} · {f.host}</span>
+          </button>
+        ))}
+        {found && found.length === 0 && !searching && <p className="muted small">None found. Streamers on another VLAN need an mDNS reflector, or enter the address below.</p>}
+        {searchError && <p className="muted small">Search isn't available here ({searchError}).</p>}
+      </div>
+      <p className="muted">Or enter its IP address or hostname. You'll find it in the StreamMagic app under Settings.</p>
       <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) onConnect(v.trim()); }}>
         <input autoFocus placeholder="10.0.20.12" value={v} onChange={(e) => setV(e.target.value)} />
         <button type="submit">Connect</button>

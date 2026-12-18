@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
+import { discover as defaultDiscover } from './discover.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' };
 
@@ -22,10 +23,17 @@ export function isAllowedHost(hostPort, extra = []) {
   return false;
 }
 
-export function createRelay({ staticDir, device, allowedHosts = [], log = console.log } = {}) {
+export function createRelay({ staticDir, device, allowedHosts = [], log = console.log, discover = defaultDiscover } = {}) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/healthz') { res.writeHead(200).end('ok'); return; }
+    if (u.pathname === '/api/discover') {
+      discover().then(
+        (found) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(found)),
+        (e) => res.writeHead(500, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: String(e) })),
+      );
+      return;
+    }
     if (u.pathname === '/config.json') {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ device: device ?? null }));
       return;
