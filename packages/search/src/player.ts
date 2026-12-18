@@ -43,6 +43,10 @@ export class Player {
       case 'radio-url': this.clearQueue(); await this.o.streamer.playRadioUrl(p.name, p.url); return;
       case 'preset': this.clearQueue(); await this.o.streamer.recallPreset(p.preset); return;
       case 'upnp-item': await this.playTracks([{ url: p.url, didl: p.didl, title: r.title }], 0); return;
+      case 'upnp-tracks':
+        if (!p.tracks.length) throw new Error(`Nothing playable in “${r.title}”`);
+        await this.playTracks(p.tracks, 0);
+        return;
       case 'upnp-container': {
         const cd = await this.o.contentDirectory(p.serverId);
         if (!cd) throw new Error('That media server is no longer available');

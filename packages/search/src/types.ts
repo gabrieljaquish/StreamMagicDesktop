@@ -22,6 +22,8 @@ export const SOURCE_LABEL: Record<SourceId, string> = {
 export type PlayRef =
   | { type: 'upnp-item'; serverId: string; url: string; protocolInfo?: string; didl: string }
   | { type: 'upnp-container'; serverId: string; containerId: string }
+  /** An album put together from track tags, for servers with no album folders (a USB drive). */
+  | { type: 'upnp-tracks'; serverId: string; tracks: { url: string; didl: string; title: string }[] }
   | { type: 'radio-url'; name: string; url: string }
   | { type: 'preset'; preset: number }
   | { type: 'none' };

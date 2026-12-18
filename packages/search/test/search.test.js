@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMockUpnp } from '@streamsorcerer/mock-streamer/upnp.js';
+import { createMockUpnp, usbLibrary } from '@streamsorcerer/mock-streamer/upnp.js';
 import {
   SearchEngine, SearchLibrary, Player, RadioSearchProvider, UpnpSearchProvider, loadDevice, parseDidl, completion, suggestions, normalizeSettings,
 } from '../dist/index.js';
@@ -57,6 +57,44 @@ test('a server that cannot search is indexed with Browse (the streamer’s USB l
   await p.search('kind of', { limit: 10 });
   assert.equal(usb.calls.filter((c) => c.action === 'Browse').length, browses, 'second search reuses the index');
   assert.ok(!usb.calls.some((c) => c.action === 'Search'));
+});
+
+test('a USB drive with only files gets albums and artists built from track tags', async (t) => {
+  const usb = createMockUpnp({ name: 'Hi-Fi', udn: 'streamer', search: false, renderer: true, library: usbLibrary() }); await usb.listen();
+  t.after(() => usb.close());
+  const net = makeNet();
+  const p = new UpnpSearchProvider(net, await loadDevice(net, usb.descriptionUrl), 'usb');
+  const r = await p.search('grateful', { limit: 10 });
+  const album = r.find((x) => x.kind === 'album');
+  assert.equal(album.title, '1977-05-08 Barton Hall');
+  assert.equal(album.subtitle, 'Grateful Dead');
+  assert.equal(album.play.type, 'upnp-tracks');
+  assert.deepEqual(album.play.tracks.map((x) => x.title), ['Minglewood Blues', 'Loser', 'Scarlet Begonias', 'Fire on the Mountain'], 'listing order when there are no track numbers');
+  assert.match(album.play.tracks[0].didl, /^<DIDL-Lite/);
+  const artist = r.find((x) => x.kind === 'artist');
+  assert.equal(artist.title, 'Grateful Dead');
+  assert.equal(artist.subtitle, '4 songs');
+  assert.equal(r.filter((x) => x.kind === 'song').length, 4);
+  // Albums the server lists as folders are not repeated from tags.
+  const nas = createMockUpnp({ search: false }); await nas.listen();
+  t.after(() => nas.close());
+  const n = new UpnpSearchProvider(net, await loadDevice(net, nas.descriptionUrl));
+  const albums = await n.search('Kind of Blue', { limit: 10, kinds: ['album'] });
+  assert.deepEqual(albums.map((x) => x.play.type), ['upnp-container']);
+});
+
+test('a replugged USB drive is re-indexed on the next search, not served stale', async (t) => {
+  const usb = createMockUpnp({ name: 'Hi-Fi', udn: 'streamer', search: false, renderer: true, library: usbLibrary(0) }); await usb.listen();
+  t.after(() => usb.close());
+  const net = makeNet();
+  const p = new UpnpSearchProvider(net, await loadDevice(net, usb.descriptionUrl), 'usb');
+  const [before] = await p.search('scarlet', { limit: 10 });
+  assert.match(before.play.url, /usm0-2\.flac$/);
+  usb.remount(usbLibrary(1));
+  await new Promise((r) => setTimeout(r, 3100));
+  const [after] = await p.search('scarlet', { limit: 10 });
+  assert.match(after.play.url, /usm1-2\.flac$/, 'new file path after the remount');
+  assert.notEqual(after.key, before.key);
 });
 
 test('radio: directory results plus matching presets, failing over between mirrors', async () => {
@@ -153,6 +191,11 @@ test('playing an album queues it on the streamer’s UPnP player, in track order
   assert.match(set.body, /&lt;DIDL-Lite/, 'metadata is sent as escaped DIDL');
   hifi.advance();
   await new Promise((r) => setTimeout(r, 80));
+  player.dispose();
+  // An album built from tags plays as a queue too.
+  await player.play({ key: 'a', source: 'usb', kind: 'album', title: 'A', play: { type: 'upnp-tracks', serverId: 'streamer', tracks: [{ url: 'http://x/1.flac', didl: '<item/>', title: '1' }, { url: 'http://x/2.flac', didl: '<item/>', title: '2' }] } });
+  assert.equal(hifi.av.uri, 'http://x/1.flac');
+  assert.equal(hifi.av.next, 'http://x/2.flac');
   player.dispose();
   await player.play({ key: 'r', source: 'radio', kind: 'station', title: 'X', play: { type: 'radio-url', name: 'X', url: 'http://s/x' } });
   assert.deepEqual(radioCalls, [['X', 'http://s/x']]);

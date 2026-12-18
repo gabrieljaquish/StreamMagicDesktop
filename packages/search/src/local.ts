@@ -1,13 +1,16 @@
 // Search a UPnP media server: a NAS or music server on the network, or the streamer's own
 // ContentDirectory (which lists a USB drive plugged into it, when there is one).
-import { ContentDirectory, CD, findService, formatResQuality, kindOf, parseDuration, type DidlObject, type UpnpDevice } from './upnp.js';
-import { matches } from './rank.js';
+import { ContentDirectory, CD, didlWrap, findService, formatResQuality, kindOf, parseDuration, type DidlObject, type UpnpDevice } from './upnp.js';
+import { matches, normalize } from './rank.js';
 import { throwIfAborted, type Net, type ResultKind, type SearchOptions, type SearchProvider, type SearchResult, type SourceId } from './types.js';
 
 const INDEX_MAX_OBJECTS = 20000;
-const INDEX_RECHECK_MS = 60_000;
+// How often a search may ask the server whether its library changed (GetSystemUpdateID, one
+// small request). Short, because a USB drive that is pulled out and plugged back in gets new
+// object ids and file paths, and results from before that no longer play.
+const INDEX_RECHECK_MS = 3_000;
 
-interface IndexEntry { obj: DidlObject; kind: ResultKind; text: string }
+interface IndexEntry { kind: ResultKind; text: string; result: SearchResult }
 
 export class UpnpSearchProvider implements SearchProvider {
   readonly id: string;
@@ -32,7 +35,8 @@ export class UpnpSearchProvider implements SearchProvider {
     if (!q) return [];
     const caps = await (this.caps ??= this.cd.searchCapabilities(opts.signal).catch(() => []));
     throwIfAborted(opts.signal);
-    const objs = caps.length ? await this.serverSearch(q, caps, opts) : await this.indexSearch(q, opts);
+    if (!caps.length) return this.indexSearch(q, opts);
+    const objs = await this.serverSearch(q, caps, opts);
     return objs.map((o) => this.toResult(o)).filter((r): r is SearchResult => !!r);
   }
 
@@ -60,16 +64,17 @@ export class UpnpSearchProvider implements SearchProvider {
   }
 
   /** The server can't search (the streamer's own library can't): walk it once, then filter locally. */
-  private async indexSearch(q: string, opts: SearchOptions): Promise<DidlObject[]> {
+  private async indexSearch(q: string, opts: SearchOptions): Promise<SearchResult[]> {
     await this.ensureIndex(opts.signal);
+    throwIfAborted(opts.signal);
     const counts: Partial<Record<ResultKind, number>> = {};
-    const out: DidlObject[] = [];
+    const out: SearchResult[] = [];
     for (const e of this.index?.entries ?? []) {
       if (opts.kinds && !opts.kinds.includes(e.kind)) continue;
       if ((counts[e.kind] ?? 0) >= opts.limit) continue;
       if (!matches(e.text, q)) continue;
       counts[e.kind] = (counts[e.kind] ?? 0) + 1;
-      out.push(e.obj);
+      out.push(e.result);
     }
     return out;
   }
@@ -88,7 +93,7 @@ export class UpnpSearchProvider implements SearchProvider {
 
   private async buildIndex() {
     const updateId = await this.cd.systemUpdateId().catch(() => '');
-    const entries: IndexEntry[] = [];
+    const objects: { obj: DidlObject; kind: ResultKind }[] = [];
     const queue = ['0'];
     const seen = new Set<string>();
     const seenUrls = new Set<string>();
@@ -105,12 +110,75 @@ export class UpnpSearchProvider implements SearchProvider {
         // The same track can appear under folders, albums and playlists: index it once.
         const dup = kind === 'song' && !!obj.res?.url && seenUrls.has(obj.res.url);
         if (obj.res?.url) seenUrls.add(obj.res.url);
-        if (kind && !dup) entries.push({ obj, kind, text: [obj.title, obj.artist, kind !== 'album' ? obj.album : ''].filter(Boolean).join(' ') });
+        if (kind && !dup) objects.push({ obj, kind });
         // Artist containers usually just regroup the albums found elsewhere; skip them.
         if (obj.container && kind !== 'artist' && obj.childCount !== 0) queue.push(obj.id);
       }
     }
+    const entries: IndexEntry[] = [];
+    for (const { obj, kind } of objects) {
+      const result = this.toResult(obj);
+      if (result) entries.push({ kind, result, text: [obj.title, obj.artist, kind !== 'album' ? obj.album : ''].filter(Boolean).join(' ') });
+    }
+    entries.push(...this.tagEntries(objects));
     this.index = { entries, updateId, checkedAt: Date.now(), complete: !queue.length };
+  }
+
+  /**
+   * Albums and artists that exist only as track tags. A USB drive on the streamer is listed
+   * as plain folders of files, so without this a search for an album finds only its songs.
+   * Albums and artists the server already lists as folders are not repeated.
+   */
+  private tagEntries(objects: { obj: DidlObject; kind: ResultKind }[]): IndexEntry[] {
+    const albumKey = (album: string, artist?: string) => `${normalize(album)}|${normalize(artist ?? '')}`;
+    const haveAlbums = new Set(objects.filter((o) => o.kind === 'album').map((o) => albumKey(o.obj.title, o.obj.artist)));
+    const haveArtists = new Set(objects.filter((o) => o.kind === 'artist').map((o) => normalize(o.obj.title)));
+    const albums = new Map<string, DidlObject[]>();
+    const artists = new Map<string, { name: string; songs: number }>();
+    for (const { obj, kind } of objects) {
+      if (kind !== 'song' || !obj.res?.url) continue;
+      if (obj.album) {
+        const k = albumKey(obj.album, obj.artist);
+        if (!haveAlbums.has(k)) albums.set(k, [...(albums.get(k) ?? []), obj]);
+      }
+      if (obj.artist) {
+        const k = normalize(obj.artist);
+        if (!haveArtists.has(k)) artists.set(k, { name: artists.get(k)?.name ?? obj.artist, songs: (artists.get(k)?.songs ?? 0) + 1 });
+      }
+    }
+    const serverId = this.device.udn;
+    const out: IndexEntry[] = [];
+    for (const [k, songs] of albums) {
+      // Track order when every track has a number; otherwise the order the server lists them (file names).
+      if (songs.every((s) => s.trackNumber)) songs.sort((a, b) => a.trackNumber! - b.trackNumber!);
+      const first = songs[0];
+      const durations = songs.map((s) => parseDuration(s.res?.duration));
+      const qualities = new Set(songs.map((s) => formatResQuality(s.res)));
+      out.push({
+        kind: 'album',
+        text: [first.album, first.artist].filter(Boolean).join(' '),
+        result: {
+          key: `${this.source}:${serverId}:album:${k}`,
+          source: this.source,
+          origin: this.name,
+          kind: 'album',
+          title: first.album!,
+          subtitle: first.artist,
+          artUrl: songs.find((s) => s.artUrl)?.artUrl,
+          durationS: durations.every((d) => d !== undefined) ? durations.reduce((a, b) => a! + b!, 0) : undefined,
+          quality: qualities.size === 1 ? [...qualities][0] : undefined,
+          play: { type: 'upnp-tracks', serverId, tracks: songs.map((s) => ({ url: s.res!.url, didl: didlWrap(s.xml), title: s.title })) },
+        },
+      });
+    }
+    for (const [k, a] of artists) {
+      out.push({
+        kind: 'artist',
+        text: a.name,
+        result: { key: `${this.source}:${serverId}:artist:${k}`, source: this.source, origin: this.name, kind: 'artist', title: a.name, subtitle: `${a.songs} ${a.songs === 1 ? 'song' : 'songs'}`, play: { type: 'none' } },
+      });
+    }
+    return out;
   }
 
   toResult(o: DidlObject): SearchResult | undefined {

@@ -36,14 +36,18 @@ This is what the StreamMagic phone app offers today.
     `Search` when the server supports it; otherwise the library is walked once with `Browse`
     and searched locally (re-walked when `SystemUpdateID` changes).
   * *USB drive on the streamer:* the streamer's own ContentDirectory (port 8050, URL from
-    `/smoip/system/upnp`). It reports no search support, so it is always indexed. It was empty
-    in the 2026-12-18 probe (no drive plugged in); **that a USB drive shows up there is a
-    hypothesis to confirm with a drive in.**
+    `/smoip/system/upnp`). It reports no search support, so it is always indexed. **Confirmed
+    2026-12-18 with a FLAC drive:** the drive appears as one folder (`USB DISK`) of plain files,
+    with no album or artist folders and no bit depth or sample rate.
+    So albums and artists are built from the track tags (an album plays its tracks as a queue).
+    A replug gives new object ids and `file:///tmp/usm/<n>/` paths and bumps `SystemUpdateID`,
+    so searches check it (at most every 3 s) and re-index when it changes.
   * *Internet radio:* radio-browser.info (mirrors tried in turn) plus radio presets on the unit.
   * *Playback:* stations via `/stream/radio` (or preset recall); songs, albums and playlists via
     the streamer's AVTransport (`SetAVTransportURI` + `Play`, next track queued with
-    `SetNextAVTransportURI`, followed by polling `GetPositionInfo`). **Not yet tried on the real
-    streamer** (needs Gabe's OK, amp off).
+    `SetNextAVTransportURI`, followed by polling `GetPositionInfo`). **Confirmed on the real
+    streamer 2026-12-18** (amp off): a USB song played as 44.1 kHz/16-bit FLAC (source
+    `MEDIA_PLAYER`) and a 21-track queue advanced on its own.
 * **Desktop:** HTTP through `tauri-plugin-http` (scope: any `http://` host, and
   `https://*.api.radio-browser.info`), SSDP in Rust (`src-tauri/src/ssdp.rs`).
 * **Web:** the relay adds `POST /api/fetch` (LAN `http://` hosts and the radio directory only)
@@ -228,6 +232,8 @@ One row per source:
   **"Add media server by address"** field next to discovery.
 
 ### Spotify
+
+_What Spotify and Qobuz would really take, with a capture plan: [SPOTIFY-QOBUZ-ACCESS.md](SPOTIFY-QOBUZ-ACCESS.md)._
 
 * **Search:** `GET https://api.spotify.com/v1/search?q=…&type=artist,album,track,playlist`.
   Since Feb 2026, apps in the free tier (now called the Personal tier) get at most

@@ -35,6 +35,22 @@ export function sampleLibrary() {
   return [...objs, ...tracks, ...playlist];
 }
 
+/**
+ * A USB drive as the CXN100 SE lists it: one folder per drive, plain files in it, no album or
+ * artist folders and no track numbers. `mount` changes the ids, as a replug does on the unit.
+ */
+export function usbLibrary(mount = 0) {
+  const root = { id: `${mount}:0`, parent: '0', container: true, cls: 'object.container', title: 'USB DISK' };
+  const tracks = [
+    ['Minglewood Blues', 'Grateful Dead', '1977-05-08 Barton Hall'],
+    ['Loser', 'Grateful Dead', '1977-05-08 Barton Hall'],
+    ['Scarlet Begonias', 'Grateful Dead', '1977-05-08 Barton Hall'],
+    ['Fire on the Mountain', 'Grateful Dead', '1977-05-08 Barton Hall'],
+    ['Peggy-O', 'Jerry Garcia', 'Run for the Roses'],
+  ].map(([title, artist, album], i) => ({ id: `${mount}:${i + 1}`, parent: root.id, container: false, cls: 'object.item.audioItem.musicTrack', title, artist, album, file: `usm${mount}-${i}` }));
+  return [root, ...tracks];
+}
+
 function didl(objs, baseUrl) {
   const body = objs.map((o) => {
     const common = `<dc:title>${esc(o.title)}</dc:title><upnp:class>${o.cls}</upnp:class>${o.artist ? `<upnp:artist role="AlbumArtist">${esc(o.artist)}</upnp:artist>` : ''}${o.album ? `<upnp:album>${esc(o.album)}</upnp:album>` : ''}`;
@@ -56,11 +72,14 @@ function evalCriteria(c, o) {
   return clsOk && textOk;
 }
 
-export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = true, renderer = false, library = sampleLibrary() } = {}) {
+export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = true, renderer = false, library: initial = sampleLibrary() } = {}) {
+  let library = initial;
   const calls = [];
+  let updateId = 7;
   const av = { uri: '', next: '', state: 'STOPPED' };
   let baseUrl = '';
-  for (const o of library) o.children = library.filter((x) => x.parent === o.id).length;
+  const countChildren = () => { for (const o of library) o.children = library.filter((x) => x.parent === o.id).length; };
+  countChildren();
   const deviceType = renderer ? 'urn:schemas-upnp-org:device:MediaRenderer:1' : 'urn:schemas-upnp-org:device:MediaServer:1';
   const services = [['ContentDirectory', '/cd']].concat(renderer ? [['AVTransport', '/avt']] : []);
   const description = () => `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>0</minor></specVersion><device><deviceType>${deviceType}</deviceType><friendlyName>${esc(name)}</friendlyName><manufacturer>Mock</manufacturer><modelName>Mock</modelName><UDN>uuid:${udn}</UDN><serviceList>${services.map(([s, p]) => `<service><serviceType>urn:schemas-upnp-org:service:${s}:1</serviceType><serviceId>urn:upnp-org:serviceId:${s}</serviceId><controlURL>${p}</controlURL><eventSubURL>${p}/evt</eventSubURL><SCPDURL>${p}.xml</SCPDURL></service>`).join('')}</serviceList></device></root>`;
@@ -82,18 +101,18 @@ export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = t
       if (u.pathname === '/cd') {
         const svc = 'urn:schemas-upnp-org:service:ContentDirectory:1';
         if (action === 'GetSearchCapabilities') return reply(res, action, svc, { SearchCaps: search ? 'dc:title,upnp:artist,upnp:album,upnp:class' : '' });
-        if (action === 'GetSystemUpdateID') return reply(res, action, svc, { Id: '7' });
+        if (action === 'GetSystemUpdateID') return reply(res, action, svc, { Id: String(updateId) });
         if (action === 'Browse') {
           const id = arg(body, 'ObjectID'); const start = Number(arg(body, 'StartingIndex')); const count = Number(arg(body, 'RequestedCount')) || 9999;
           const kids = library.filter((o) => o.parent === id);
           const page = kids.slice(start, start + count);
-          return reply(res, action, svc, { Result: didl(page, baseUrl), NumberReturned: page.length, TotalMatches: kids.length, UpdateID: 7 });
+          return reply(res, action, svc, { Result: didl(page, baseUrl), NumberReturned: page.length, TotalMatches: kids.length, UpdateID: updateId });
         }
         if (action === 'Search') {
           if (!search) return fault(res, 401, 'Invalid Action');
           const c = arg(body, 'SearchCriteria'); const count = Number(arg(body, 'RequestedCount')) || 9999;
           const hits = library.filter((o) => evalCriteria(c, o)).slice(0, count);
-          return reply(res, action, svc, { Result: didl(hits, baseUrl), NumberReturned: hits.length, TotalMatches: hits.length, UpdateID: 7 });
+          return reply(res, action, svc, { Result: didl(hits, baseUrl), NumberReturned: hits.length, TotalMatches: hits.length, UpdateID: updateId });
         }
       }
       if (u.pathname === '/avt') {
@@ -110,7 +129,10 @@ export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = t
   });
 
   return {
-    server, calls, av, library,
+    server, calls, av,
+    get library() { return library; },
+    /** Swap the library and bump SystemUpdateID, like a USB drive being replugged. */
+    remount(next) { library = next; countChildren(); updateId++; },
     /** Simulate the renderer moving on to the queued next track. */
     advance() { if (av.next) { av.uri = av.next; av.next = ''; } },
     get descriptionUrl() { return `${baseUrl}/description.xml`; },
