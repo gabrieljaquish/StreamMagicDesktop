@@ -207,19 +207,11 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .settings .span-all, .settings #settings-search { grid-column: 1 / -1; }
 @media (max-width: 860px) { .settings { grid-template-columns: minmax(0, 1fr); } }
 .sgroup h3 { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 10px 6px; }
-/* Same card language as Now playing. The cards share one page-sized glow: each card paints the same
-   gradient, sized to the whole Settings area and shifted by the card's own offset (set from JS),
-   so it reads as one gradient seen through the cards while the page background stays plain. */
-.settings { position: relative; }
+/* Settings is a utility page: quiet cards so the glow stays special to Now playing.
+   The accent lives in the details (titles, switches, sliders, icon tiles). */
 .sgroup-card { position: relative; overflow: hidden; border-radius: var(--r-xl); border: 1px solid var(--hairline);
-  background-color: var(--surface-1);
-  background-image:
-    radial-gradient(38% 30% at 50% 50%, color-mix(in oklab, var(--ring-end) calc(var(--glow-strength) * 30%), transparent), transparent 80%),
-    radial-gradient(65% 50% at 50% 50%, color-mix(in oklab, var(--accent) calc(var(--glow-strength) * 45%), transparent), transparent 75%);
-  background-size: var(--sw, 100%) var(--sh, 100%);
-  background-position: calc(-1 * var(--ox, 0px)) calc(-1 * var(--oy, 0px));
-  background-repeat: no-repeat;
-  box-shadow: var(--shadow-card, 0 10px 30px rgba(0,0,0,.18)); }
+  background: linear-gradient(180deg, color-mix(in oklab, var(--text-1) 2.5%, var(--surface-1)), var(--surface-1) 120px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), var(--shadow-card, 0 10px 30px rgba(0,0,0,.18)); }
 [data-theme="light"] .sgroup-card { --shadow-card: 0 10px 30px rgba(60, 40, 10, .06); }
 .sgroup-card .srow:hover, .st-row:not(.st-head):hover { background: color-mix(in oklab, var(--accent) 4%, transparent); }
 .srow { display: flex; align-items: center; gap: 16px; padding: 13px 18px; min-height: 52px; }
