@@ -22,6 +22,8 @@ export function normalizeSettings(s: Partial<SearchSettings> | undefined): Searc
   };
 }
 
+export interface BrowseSource { url: string; name: string; source: SourceId; provider?: UpnpSearchProvider; error?: string }
+
 export interface ServerStatus { url: string; name: string; ok: boolean; error?: string; device?: UpnpDevice }
 
 export interface LibraryOptions {
@@ -79,6 +81,24 @@ export class SearchLibrary {
     const list = (await Promise.all(jobs)).filter((p): p is SearchProvider => !!p);
     if (s.sources.radio) list.push(this.radio);
     return list;
+  }
+
+  /**
+   * Libraries the media browser shows: the streamer's USB drive, then every media server added
+   * in Settings, whether or not it is in global search.
+   */
+  async browseSources(): Promise<BrowseSource[]> {
+    const s = this.o.getSettings();
+    const streamer = this.o.getStreamerDescriptionUrl();
+    const list: { url: string; source: SourceId; name: string }[] = [];
+    if (streamer) list.push({ url: streamer, source: 'usb', name: 'USB on the streamer' });
+    for (const srv of s.servers) if (srv.url !== streamer) list.push({ url: srv.url, source: 'local', name: srv.name ?? srv.url });
+    return Promise.all(list.map(async (x): Promise<BrowseSource> => {
+      try {
+        const provider = await this.provider(x.url, x.source, x.source === 'usb' ? x.name : undefined);
+        return provider ? { ...x, name: provider.name, provider } : { ...x, error: 'It isn’t a media server' };
+      } catch (e) { return { ...x, error: String((e as Error)?.message ?? e) }; }
+    }));
   }
 
   /** ContentDirectory for a result's server, for playing albums and playlists. */

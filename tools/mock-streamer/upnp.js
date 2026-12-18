@@ -51,6 +51,14 @@ export function usbLibrary(mount = 0) {
   return [root, ...tracks];
 }
 
+/** Placeholder cover art: a gradient picked from the path, so each album looks different. */
+function coverArt(path) {
+  let h = 0;
+  for (const c of path) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const a = h % 360, b = (a + 40 + (h >> 9) % 80) % 360;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a} 45% 38%)"/><stop offset="1" stop-color="hsl(${b} 55% 16%)"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="${90 + (h % 120)}" cy="${90 + ((h >> 5) % 120)}" r="${40 + (h >> 3) % 60}" fill="hsl(${b} 60% 70% / .18)"/></svg>`;
+}
+
 function didl(objs, baseUrl) {
   const body = objs.map((o) => {
     const common = `<dc:title>${esc(o.title)}</dc:title><upnp:class>${o.cls}</upnp:class>${o.artist ? `<upnp:artist role="AlbumArtist">${esc(o.artist)}</upnp:artist>` : ''}${o.album ? `<upnp:album>${esc(o.album)}</upnp:album>` : ''}`;
@@ -94,6 +102,7 @@ export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = t
     req.on('end', () => {
       const u = new URL(req.url, 'http://x');
       if (u.pathname === '/description.xml') { res.writeHead(200, { 'Content-Type': 'text/xml' }).end(description()); return; }
+      if (u.pathname.startsWith('/art/')) { res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(coverArt(u.pathname)); return; }
       if (u.pathname.startsWith('/media/')) { res.writeHead(200, { 'Content-Type': 'audio/flac' }).end(''); return; }
       const action = /#(\w+)"?$/.exec(req.headers.soapaction ?? '')?.[1];
       if (req.method !== 'POST' || !action) { res.writeHead(404).end(); return; }

@@ -59,6 +59,21 @@ export class Player {
     }
   }
 
+  /**
+   * Play a list of songs as a queue, starting at `start`: clicking a track in a folder or an
+   * album plays it and carries on with the ones after it.
+   */
+  async playList(results: SearchResult[], start = 0) {
+    const tracks: QueueTrack[] = [];
+    let at = 0;
+    results.forEach((r, i) => {
+      if (i === start) at = tracks.length;
+      if (r.play.type === 'upnp-item') tracks.push({ url: r.play.url, didl: r.play.didl, title: r.title });
+    });
+    if (!tracks.length) throw new Error('Nothing playable here');
+    await this.playTracks(tracks, Math.min(at, tracks.length - 1));
+  }
+
   private async containerTracks(cd: ContentDirectory, id: string): Promise<QueueTrack[]> {
     const kids = await cd.browseAll(id, 1000);
     const songs = kids.filter((k: DidlObject) => !k.container && kindOf(k.cls) === 'song' && k.res?.url);
