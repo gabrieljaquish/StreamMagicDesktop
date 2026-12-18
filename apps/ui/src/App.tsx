@@ -90,7 +90,8 @@ function ConnectScreen({ initial, error, onConnect }: { initial: string; error: 
   useEffect(search, []);
   return (
     <div className="connect">
-      <h1>StreamMagic Desktop</h1>
+      <h1>StreamSorcerer</h1>
+      <p className="muted tagline">Unofficial remote for Cambridge Audio streamers</p>
       <div className="found">
         <div className="row"><strong>Streamers on your network</strong>
           <button className="link" onClick={search} disabled={searching}>{searching ? 'Searching…' : 'Search again'}</button></div>
@@ -108,7 +109,7 @@ function ConnectScreen({ initial, error, onConnect }: { initial: string; error: 
         <button type="submit">Connect</button>
       </form>
       {error && <p className="error">Couldn't connect: {error}</p>}
-      {!isTauri && <p className="muted small">Browser mode: commands go through the StreamMagic relay on this server.</p>}
+      {!isTauri && <p className="muted small">Browser mode: commands go through the StreamSorcerer relay on this server.</p>}
     </div>
   );
 }
@@ -366,7 +367,10 @@ function Settings({ client, state, run }: PanelProps) {
 
       <NetworkPane client={client} network={state.network} />
 
-      <div className="about muted small">{state.info?.model} · API {state.info?.api}</div>
+      <div className="about muted small">
+        <div>StreamSorcerer · {state.info?.model} · API {state.info?.api}</div>
+        <div>Not affiliated with or endorsed by Cambridge Audio. StreamMagic is a trademark of Cambridge Audio.</div>
+      </div>
     </div>
   );
 }

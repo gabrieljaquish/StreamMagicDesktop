@@ -18,7 +18,7 @@ function snapshot(state: DeviceState, standby: boolean) {
   const idle = standby || np?.state === 'PROMPT' || np?.state === 'NO_SIGNAL';
   const source = state.sources.find((s) => s.id === state.zone?.source)?.name ?? np?.source?.name ?? '';
   return {
-    device: state.info?.name ?? 'StreamMagic',
+    device: state.info?.name ?? 'StreamSorcerer',
     standby,
     idle,
     title: idle ? (standby ? 'Standby' : np?.prompt?.text ?? np?.display?.format ?? source) : md.title ?? md.name ?? source,
@@ -49,7 +49,7 @@ export function useTray(client: StreamMagicClient | null, state: DeviceState, co
     (async () => {
       const [{ TrayIcon }, { Image }] = await Promise.all([import('@tauri-apps/api/tray'), import('@tauri-apps/api/image')]);
       const bytes = new Uint8Array(await (await fetch(trayIconUrl)).arrayBuffer());
-      const tray = await TrayIcon.new({ id: 'smd-player', tooltip: 'StreamMagic', showMenuOnLeftClick: true });
+      const tray = await TrayIcon.new({ id: 'smd-player', tooltip: 'StreamSorcerer', showMenuOnLeftClick: true });
       await tray.setIconTemplated(await Image.fromBytes(bytes));
       if (disposed) { await tray.close(); return; }
       trayRef.current = tray;
@@ -111,7 +111,7 @@ export function useTray(client: StreamMagicClient | null, state: DeviceState, co
       items.push(await MenuItem.new({ text: s.standby ? 'Turn On' : 'Standby', action: act((cl) => (cl.inStandby ? cl.powerOn() : cl.standby())) }));
     }
     items.push(await MenuItem.new({
-      text: 'Show StreamMagic',
+      text: 'Show StreamSorcerer',
       action: () => { const w = getCurrentWindow(); void w.unminimize().then(() => w.show()).then(() => w.setFocus()); },
     }));
     items.push(await sep());
@@ -122,6 +122,6 @@ export function useTray(client: StreamMagicClient | null, state: DeviceState, co
       ? `${s.playing ? '▶ ' : ''}${clip([s.title, s.artist.split(' — ')[0]].filter(Boolean).join(' – '), MAX_TITLE)}`
       : null;
     await tray.setTitle(title);
-    await tray.setTooltip([s.title, s.artist].filter(Boolean).join('\n') || 'StreamMagic');
+    await tray.setTooltip([s.title, s.artist].filter(Boolean).join('\n') || 'StreamSorcerer');
   }
 }

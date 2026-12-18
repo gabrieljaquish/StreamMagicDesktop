@@ -122,3 +122,5 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 .signal .bars i { width: 5px; border-radius: 1px; background: var(--panel2); }
 .signal-label { font-size: 0.9em; font-weight: 600; }
 .warn { color: #e0453a; }
+.connect .tagline { margin-top: -8px; }
+.about div + div { margin-top: 2px; }

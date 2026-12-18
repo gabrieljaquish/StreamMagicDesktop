@@ -1,7 +1,7 @@
 {
-  "name": "StreamMagic Desktop",
-  "short_name": "StreamMagic",
-  "description": "Control your Cambridge Audio StreamMagic streamer",
+  "name": "StreamSorcerer",
+  "short_name": "StreamSorcerer",
+  "description": "Unofficial remote for Cambridge Audio network streamers. Not affiliated with Cambridge Audio.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

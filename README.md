@@ -1,4 +1,12 @@
-# Cambridge Audio StreamMagic Desktop App
+# StreamSorcerer
+
+**An unofficial desktop and web remote for Cambridge Audio network streamers.**
+
+> StreamSorcerer only works with Cambridge Audio streamers and streaming amplifiers that use
+> the StreamMagic platform. It is an independent, free, open-source project and is not
+> affiliated with, endorsed by or supported by Cambridge Audio. "Cambridge Audio" and
+> "StreamMagic" are trademarks of their owner and are used here only to say which devices
+> this app works with.
 
 ## What is it?
 An unofficial browser and desktop controller for Cambridge Audio Music Streamers and Streaming Amplifiers. 
@@ -61,3 +69,8 @@ docker build -t streammagic-web . && docker run -d --network host -e SMD_DEVICE=
 View the spec: paste `openapi/streammagic.yaml` into <https://editor.swagger.io>.
 
 **This is a personal project and is not in any way affiliated with or endorsed by Cambridge Audio.**
+
+## License
+
+StreamSorcerer is free and open source under the [MIT License](LICENSE).
+It is provided as is, with no warranty.

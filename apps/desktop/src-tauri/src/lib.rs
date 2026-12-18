@@ -29,7 +29,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building StreamMagic Desktop")
+        .expect("error while building StreamSorcerer")
         .run(|app, event| {
             // macOS: clicking the Dock icon brings the hidden window back.
             #[cfg(target_os = "macos")]

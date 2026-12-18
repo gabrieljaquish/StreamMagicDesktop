@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>StreamMagic Desktop connects to your Cambridge Audio streamer on the local network.</string>
+  <string>StreamSorcerer connects to your Cambridge Audio streamer on the local network.</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_http._tcp</string>

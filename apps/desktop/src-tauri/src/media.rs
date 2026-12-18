@@ -28,8 +28,8 @@ pub fn init(app: &AppHandle) {
     let hwnd = None;
 
     let config = PlatformConfig {
-        display_name: "StreamMagic",
-        dbus_name: "io.github.gabrieljaquish.streammagicdesktop",
+        display_name: "StreamSorcerer",
+        dbus_name: "io.github.gabrieljaquish.streamsorcerer",
         hwnd,
     };
     let mut controls = match MediaControls::new(config) {

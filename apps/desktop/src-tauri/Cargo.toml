@@ -1,7 +1,7 @@
 [package]
 name = "streammagic-desktop"
 version = "0.1.0"
-description = "Desktop controller for Cambridge Audio StreamMagic streamers"
+description = "StreamSorcerer: unofficial remote for Cambridge Audio streamers"
 edition = "2021"
 license = "MIT"
 
