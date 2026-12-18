@@ -56,7 +56,7 @@ SCRIPT_RE = re.compile(r"""<script[^>]+src=["']([^"']+)["']""", re.I)
 
 
 def fetch(url: str, timeout: float = 5.0) -> tuple[int | None, str, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": "StreamMagicDesktop-probe/0.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "StreamSorcerer-probe/0.1"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.headers.get("Content-Type", ""), r.read().decode("utf-8", "replace")

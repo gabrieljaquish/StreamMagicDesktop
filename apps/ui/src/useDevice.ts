@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StreamMagicClient, type ConnectionStatus, type DeviceState } from '@smd/smoip-client';
+import { StreamMagicClient, type ConnectionStatus, type DeviceState } from '@streamsorcerer/smoip-client';
 import { makeTransport } from './transport';
 
 export function useDevice(host: string | null) {

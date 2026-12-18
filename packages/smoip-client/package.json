@@ -1,5 +1,5 @@
 {
-  "name": "@smd/smoip-client",
+  "name": "@streamsorcerer/smoip-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",

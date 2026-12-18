@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { createMockStreamer } from '@smd/mock-streamer/mock.js';
+import { createMockStreamer } from '@streamsorcerer/mock-streamer/mock.js';
 import { StreamMagicClient, WebSocketTransport, eqBandsToParam } from '../dist/index.js';
 
 async function setup() {
@@ -63,4 +63,16 @@ test('reconnects after the device drops', async () => {
 
 test('eq band param format', () => {
   assert.equal(eqBandsToParam([{ index: 0, gain: 3 }, { index: 1, filter: 'PEAKING', freq: 120, gain: -1.25, q: 1.24 }]), '0,,,3.0,|1,PEAKING,120,-1.3,1.24');
+});
+
+test('source settings: show/hide and rename', async () => {
+  const { mock, client } = await setup();
+  try {
+    await client.setSourceSettings('QPLAY', { ui_selectable: true });
+    await waitFor(() => client.state.sources.find((s) => s.id === 'QPLAY').ui_selectable === true);
+    await client.setSourceSettings('SPDIF_TOSLINK', { name: 'Turntable' });
+    await waitFor(() => client.state.sources.find((s) => s.id === 'SPDIF_TOSLINK').name === 'Turntable');
+    await assert.rejects(client.setSourceSettings('SPDIF_TOSLINK', { name: '' }), (e) => e.code === 112);
+    assert.deepEqual(mock.log.find((l) => l.params?.source_id === 'QPLAY').params, { source_id: 'QPLAY', ui_selectable: true });
+  } finally { await client.disconnect(); await mock.close(); }
 });

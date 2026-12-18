@@ -1,5 +1,5 @@
 {
-  "name": "@smd/mock-streamer",
+  "name": "@streamsorcerer/mock-streamer",
   "version": "0.1.0",
   "private": true,
   "type": "module",

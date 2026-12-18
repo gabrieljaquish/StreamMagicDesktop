@@ -1,4 +1,4 @@
-import { WebSocketTransport, type Transport, type TransportHandlers } from '@smd/smoip-client';
+import { WebSocketTransport, type Transport, type TransportHandlers } from '@streamsorcerer/smoip-client';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -37,4 +37,23 @@ function relayUrl(host: string) {
 
 export function makeTransport(host: string): Transport {
   return isTauri ? new TauriTransport(host) : new WebSocketTransport(relayUrl(host));
+}
+
+export interface FoundStreamer { host: string; name: string; model: string }
+
+/** Look for streamers on the LAN: natively in the desktop app, via the relay in a browser. */
+export async function discoverStreamers(): Promise<FoundStreamer[]> {
+  if (isTauri) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<FoundStreamer[]>('discover_streamers', { timeoutMs: 3000 });
+  }
+  const r = await fetch('/api/discover');
+  if (!r.ok) throw new Error(`Discovery failed (${r.status})`);
+  return r.json();
+}
+
+/** Browser only: a relay started with SMD_DEVICE pins one streamer. */
+export async function pinnedDevice(): Promise<string | null> {
+  if (isTauri) return null;
+  try { return (await (await fetch('/config.json')).json()).device ?? null; } catch { return null; }
 }

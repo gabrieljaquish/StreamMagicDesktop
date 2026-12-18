@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { createMockStreamer } from '@smd/mock-streamer/mock.js';
+import { createMockStreamer } from '@streamsorcerer/mock-streamer/mock.js';
 import { createRelay, isAllowedHost } from '../relay.js';
 
 test('host allow-list', () => {
@@ -33,4 +33,13 @@ test('refuses public hosts', async () => {
   const ws = new WebSocket(`ws://127.0.0.1:${rport}/smoip?host=example.com`);
   await new Promise((r) => ws.on('error', r));
   await relay.close();
+});
+
+test('discover endpoint returns streamers', async () => {
+  const relay = createRelay({ log: () => {}, discover: async () => [{ host: '10.0.0.5', name: 'Hi-Fi', model: 'CXN100 SE' }] });
+  const port = await relay.listen(0);
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/discover`);
+    assert.deepEqual(await r.json(), [{ host: '10.0.0.5', name: 'Hi-Fi', model: 'CXN100 SE' }]);
+  } finally { await relay.close(); }
 });

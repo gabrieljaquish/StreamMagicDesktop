@@ -50,10 +50,10 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: apps/desktop/src-tauri }
       - run: npm ci
-      - run: npm run tauri -w @smd/desktop -- build ${{ matrix.args }}
+      - run: npm run tauri -w @streamsorcerer/desktop -- build ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:
-          name: streammagic-desktop-${{ matrix.os }}
+          name: streamsorcerer-${{ matrix.os }}
           path: |
             apps/desktop/src-tauri/target/**/release/bundle/dmg/*.dmg
             apps/desktop/src-tauri/target/**/release/bundle/msi/*.msi
