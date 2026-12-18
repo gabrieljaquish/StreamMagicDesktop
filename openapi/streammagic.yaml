@@ -1,0 +1,657 @@
+openapi: 3.1.0
+info:
+  title: Cambridge Audio StreamMagic local control API (SMOIP)
+  version: 0.1.0-draft
+  summary: Unofficial, community-derived description of the local API on StreamMagic streamers.
+  description: |
+    **Unofficial.** Cambridge Audio does not publish this API. This spec is assembled from
+    open-source clients (chiefly `aiostreammagic`, MIT, which powers the Home Assistant
+    `cambridge_audio` integration) and public community notes. Every path is marked with
+    `x-verification` until it has been confirmed against our own CXN100 SE.
+
+    ## Transports
+    The same resource tree ("SMOIP" paths) is reachable two ways, both on port 80, no auth:
+
+    1. **HTTP GET** — `http://<device>/smoip/<path>`. With no query string the call reads
+       the resource. Adding query parameters writes them (e.g. `?volume_percent=30`).
+       This is what this OpenAPI document models.
+    2. **WebSocket** — `ws://<device>/smoip`. The StreamMagic app and Home Assistant use this.
+       Send `{"path": "/zone/state", "params": {}}` (path *without* the `/smoip` prefix).
+       The device replies with the envelope below and `"type": "response"`.
+       Send `{"path": "/zone/state", "params": {"update": 100, "zone": "ZONE1"}}` to
+       **subscribe**; the device then pushes `"type": "update"` messages for that path on
+       every change. Clients send an `Origin: ws://<device>` header.
+
+    ## Introspection
+    Appending `/spec` to a path (e.g. `/smoip/system/power/spec`) is reported to return the
+    parameters and allowed values that this firmware accepts for that resource. Our probe
+    script walks every known path's `/spec` to fill the gaps in this document.
+
+    ## Discovery
+    The device advertises itself over mDNS/Zeroconf (and also as AirPlay, Chromecast,
+    Spotify Connect and UPnP renderer). The exact StreamMagic service type is still to be
+    confirmed on the device.
+
+    ## Generations
+    Older units (e.g. CXR120/CXR200, "Gen 1") reject some values that newer ones (CXN100,
+    "Gen 4") accept, e.g. `power=NETWORK`. Use `/spec` to check per device.
+  license:
+    name: MIT (spec text); facts derived from aiostreammagic (MIT)
+externalDocs:
+  description: aiostreammagic (reference client)
+  url: https://pypi.org/project/aiostreammagic/
+servers:
+  - url: http://{device}
+    variables:
+      device:
+        default: cxn100.local
+        description: IP address or mDNS hostname of the streamer
+tags:
+  - name: System
+  - name: Zone
+  - name: Playback
+  - name: Presets
+  - name: Audio
+  - name: Introspection
+
+paths:
+  /smoip/system/info:
+    get:
+      tags: [System]
+      operationId: getOrSetInfo
+      summary: Device info (read) or rename the device (write)
+      x-verification: documented-by-client
+      parameters:
+        - name: name
+          in: query
+          description: New friendly name for the device.
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/Info' }
+
+  /smoip/system/sources:
+    get:
+      tags: [System]
+      operationId: getSources
+      summary: List input sources
+      x-verification: documented-by-client
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              sources:
+                                type: array
+                                items: { $ref: '#/components/schemas/Source' }
+
+  /smoip/system/power:
+    get:
+      tags: [System]
+      operationId: getOrSetPower
+      summary: Power state, standby mode and auto power-down
+      x-verification: documented-by-client
+      parameters:
+        - name: power
+          in: query
+          description: >
+            `ON` wakes the unit. `NETWORK` puts it in network standby (so it can be woken
+            over the network). Some older models reject `NETWORK` with code 112.
+          schema: { type: string, enum: [ON, NETWORK] }
+        - name: standby_mode
+          in: query
+          description: ECO_MODE turns the network off in standby, so remote power-on stops working.
+          schema: { $ref: '#/components/schemas/StandbyMode' }
+        - name: auto_power_down
+          in: query
+          description: Seconds of inactivity before auto standby (default 1200).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/system/display:
+    get:
+      tags: [System]
+      operationId: getOrSetDisplay
+      summary: Front-panel display brightness
+      x-verification: documented-by-client
+      parameters:
+        - name: brightness
+          in: query
+          schema: { $ref: '#/components/schemas/DisplayBrightness' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/Display' }
+
+  /smoip/system/update:
+    get:
+      tags: [System]
+      operationId: getOrSetUpdate
+      summary: Firmware update status and early-update channel
+      x-verification: documented-by-client
+      parameters:
+        - name: early_update
+          in: query
+          schema: { type: boolean }
+        - name: action
+          in: query
+          description: Client sends `CHECK` together with `early_update`.
+          schema: { type: string, enum: [CHECK] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/Update' }
+
+  /smoip/zone/state:
+    get:
+      tags: [Zone]
+      operationId: getOrSetZoneState
+      summary: Source, power, volume, mute, pre-amp and control-bus state for a zone
+      description: >
+        Volume can only be set when Pre-Amp mode is on (or stepped when Control Bus is on).
+      x-verification: documented-by-client
+      parameters:
+        - $ref: '#/components/parameters/Zone'
+        - name: source
+          in: query
+          description: Source `id` from /smoip/system/sources (e.g. SPOTIFY, AIRPLAY, CAST, USB_AUDIO, ROON).
+          schema: { type: string }
+        - name: volume_percent
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 100 }
+        - name: volume_step_change
+          in: query
+          description: Relative step, e.g. 1 or -1.
+          schema: { type: integer }
+        - name: volume_percent_change
+          in: query
+          description: Relative change in percent, e.g. 5 or -5 (seen in community clients).
+          schema: { type: integer }
+          x-verification: community-report
+        - name: mute
+          in: query
+          schema: { type: boolean }
+        - name: pre_amp_mode
+          in: query
+          schema: { type: boolean }
+        - name: cbus
+          in: query
+          description: Control Bus mode for driving a connected Cambridge amp.
+          schema: { $ref: '#/components/schemas/ControlBusMode' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/ZoneState' }
+
+  /smoip/zone/play_state:
+    get:
+      tags: [Playback]
+      operationId: getPlayState
+      summary: Transport state and track metadata
+      x-verification: documented-by-client
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/PlayState' }
+
+  /smoip/zone/play_state/position:
+    get:
+      tags: [Playback]
+      operationId: getPosition
+      summary: Playback position in seconds (subscribe for live updates)
+      x-verification: documented-by-client
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/zone/now_playing:
+    get:
+      tags: [Playback]
+      operationId: getNowPlaying
+      summary: Transport controls available for the current source
+      x-verification: documented-by-client
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              controls:
+                                type: array
+                                items: { $ref: '#/components/schemas/TransportControl' }
+
+  /smoip/zone/play_control:
+    get:
+      tags: [Playback]
+      operationId: playControl
+      summary: Play, pause, stop, skip, seek, shuffle, repeat
+      description: >
+        Send one control per call. Returns code 114 ("'skip_track' not available") when
+        the current source doesn't support that control; check /zone/now_playing first.
+      x-verification: documented-by-client
+      parameters:
+        - $ref: '#/components/parameters/Zone'
+        - name: match
+          in: query
+          description: The reference client always sends `none`.
+          schema: { type: string, enum: [none] }
+        - name: action
+          in: query
+          schema: { type: string, enum: [play, pause, toggle, stop] }
+        - name: skip_track
+          in: query
+          schema: { type: integer, enum: [1, -1] }
+        - name: position
+          in: query
+          description: Seek to this position in seconds.
+          schema: { type: integer, minimum: 0 }
+        - name: mode_shuffle
+          in: query
+          schema: { type: string, enum: ['off', all, toggle] }
+        - name: mode_repeat
+          in: query
+          schema: { type: string, enum: ['off', all, one, toggle] }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/zone/audio:
+    get:
+      tags: [Audio]
+      operationId: getOrSetAudio
+      summary: EQ, room correction (tilt EQ), balance, volume limit, digital filter
+      description: >
+        Fields absent from the response are not supported on that model (the CXN100 is
+        expected to support user EQ; balance applies to the internal pre-amp).
+      x-verification: documented-by-client
+      parameters:
+        - $ref: '#/components/parameters/Zone'
+        - name: user_eq
+          in: query
+          description: Enable or disable the 7-band user EQ.
+          schema: { type: boolean }
+        - name: user_eq_bands
+          in: query
+          description: |
+            Pipe-separated bands, each `index,filter,freq,gain,q`. Empty fields are left
+            unchanged. Gain -6.0..3.0 dB, freq 20..20000 Hz, q 0.1..10.
+            Example (bass boost gains only): `0,,,3.0,|1,,,3.0,|2,,,1.0,`
+          schema: { type: string }
+        - name: tilt_eq
+          in: query
+          schema: { type: boolean }
+        - name: tilt_intensity
+          in: query
+          schema: { type: integer, minimum: -15, maximum: 15 }
+        - name: balance
+          in: query
+          schema: { type: integer, minimum: -15, maximum: 15 }
+        - name: volume_limit_percent
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/Audio' }
+
+  /smoip/zone/audio/output:
+    get:
+      tags: [Audio]
+      operationId: getOrSetAudioOutput
+      summary: List or select audio output
+      x-verification: documented-by-client
+      parameters:
+        - $ref: '#/components/parameters/Zone'
+        - name: id
+          in: query
+          description: Output id from the list.
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              outputs:
+                                type: array
+                                items: { $ref: '#/components/schemas/Output' }
+
+  /smoip/presets/list:
+    get:
+      tags: [Presets]
+      operationId: getPresets
+      summary: Saved presets (radio stations, playlists, albums...)
+      x-verification: documented-by-client
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      params:
+                        properties:
+                          data: { $ref: '#/components/schemas/PresetList' }
+
+  /smoip/zone/recall_preset:
+    get:
+      tags: [Presets]
+      operationId: recallPreset
+      summary: Play a saved preset
+      x-verification: documented-by-client
+      parameters:
+        - $ref: '#/components/parameters/Zone'
+        - name: preset
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 99 }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/stream/radio:
+    get:
+      tags: [Playback]
+      operationId: streamRadio
+      summary: Play an internet radio stream by URL or Airable station id
+      x-verification: documented-by-client
+      parameters:
+        - $ref: '#/components/parameters/Zone'
+        - name: name
+          in: query
+          required: true
+          schema: { type: string }
+        - name: url
+          in: query
+          description: Stream URL. Use either url or airable_radio_id.
+          schema: { type: string, format: uri }
+        - name: airable_radio_id
+          in: query
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/{group}/{resource}/spec:
+    get:
+      tags: [Introspection]
+      operationId: getSpec
+      summary: Firmware self-description of a resource's accepted parameters
+      description: Works for nested resources too, e.g. /smoip/zone/audio/output/spec.
+      x-verification: community-report
+      parameters:
+        - name: group
+          in: path
+          required: true
+          schema: { type: string, enum: [system, zone, presets, stream] }
+        - name: resource
+          in: path
+          required: true
+          example: power
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+components:
+  parameters:
+    Zone:
+      name: zone
+      in: query
+      description: Streamers have a single zone.
+      schema: { type: string, default: ZONE1 }
+
+  responses:
+    Generic:
+      description: Standard envelope
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+
+  schemas:
+    Envelope:
+      type: object
+      description: >
+        Every reply, over HTTP or WebSocket. `result` mirrors an HTTP status (200 OK,
+        400 Request Failed); on errors `params` carries `code` and `message`.
+      properties:
+        path: { type: string, example: /zone/state }
+        type: { type: string, enum: [response, update] }
+        result: { type: integer, example: 200 }
+        message: { type: string, example: OK }
+        params:
+          type: object
+          properties:
+            data: { type: object }
+            code:
+              type: integer
+              description: Error code, e.g. 112 invalid value, 114 control not available.
+            message: { type: string }
+
+    Info:
+      type: object
+      properties:
+        name: { type: string }
+        model: { type: string, example: CXN100 }
+        timezone: { type: string }
+        locale: { type: string }
+        udn: { type: string }
+        unit_id: { type: string }
+        api: { type: string, description: API version string }
+
+    Source:
+      type: object
+      properties:
+        id: { type: string, example: SPOTIFY }
+        name: { type: string }
+        default_name: { type: string }
+        nameable: { type: boolean }
+        ui_selectable: { type: boolean }
+        description: { type: string }
+        description_locale: { type: string }
+        preferred_order: { type: integer }
+
+    ZoneState:
+      type: object
+      properties:
+        source: { type: string }
+        power: { type: boolean }
+        pre_amp_mode: { type: boolean }
+        pre_amp_state: { type: boolean }
+        volume_step: { type: integer }
+        volume_db: { type: integer }
+        volume_percent: { type: integer }
+        mute: { type: boolean }
+        audio_output: { type: string }
+        cbus: { $ref: '#/components/schemas/ControlBusMode' }
+        standby_mode: { $ref: '#/components/schemas/StandbyMode' }
+        auto_power_down: { type: integer }
+
+    PlayState:
+      type: object
+      properties:
+        state:
+          type: string
+          description: e.g. play, pause, stop, buffering, not_ready
+        presettable: { type: boolean }
+        position: { type: integer, description: Seconds }
+        mode_repeat: { type: string }
+        mode_shuffle: { type: string }
+        metadata:
+          type: object
+          properties:
+            class: { type: string }
+            source: { type: string }
+            name: { type: string }
+            title: { type: string }
+            artist: { type: string }
+            album: { type: string }
+            station: { type: string }
+            art_url: { type: string }
+            duration: { type: integer }
+            codec: { type: string }
+            encoding: { type: string }
+            sample_format: { type: string }
+            sample_rate: { type: integer }
+            bitrate: { type: integer }
+            lossless: { type: boolean }
+            mqa: { type: string }
+            signal: { type: boolean }
+            radio_id: { type: integer }
+
+    TransportControl:
+      type: string
+      enum: [pause, play, play_pause, toggle_shuffle, toggle_repeat, track_next, track_previous, seek, stop]
+
+    Display:
+      type: object
+      properties:
+        brightness: { $ref: '#/components/schemas/DisplayBrightness' }
+
+    DisplayBrightness:
+      type: string
+      enum: [bright, dim, 'off', none]
+
+    ControlBusMode:
+      type: string
+      enum: [amplifier, receiver, 'off']
+
+    StandbyMode:
+      type: string
+      enum: [ECO_MODE, NETWORK]
+
+    Update:
+      type: object
+      properties:
+        early_update: { type: boolean }
+        update_available: { type: boolean }
+        updating: { type: boolean }
+
+    Output:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    PresetList:
+      type: object
+      properties:
+        start: { type: integer }
+        end: { type: integer }
+        max_presets: { type: integer }
+        presettable: { type: boolean }
+        presets:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              type: { type: string }
+              class: { type: string }
+              state: { type: string }
+              is_playing: { type: boolean }
+              art_url: { type: string }
+              airable_radio_id: { type: integer }
+
+    Audio:
+      type: object
+      properties:
+        digital_filter: { type: string }
+        phase_invert: { type: boolean }
+        volume_limit_percent: { type: integer }
+        balance: { type: integer }
+        pipeline: { type: string, enum: [DSP, DIRECT] }
+        tilt_eq:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            intensity: { type: integer }
+        user_eq:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            bands:
+              type: array
+              items:
+                type: object
+                properties:
+                  index: { type: integer }
+                  filter:
+                    type: string
+                    enum: [PASSTHROUGH, PEAKING, LOWSHELF, HIGHSHELF, NOTCH, HIGHPASS, LOWPASS, ALLPASS]
+                  freq: { type: integer }
+                  gain: { type: number }
+                  q: { type: number }
