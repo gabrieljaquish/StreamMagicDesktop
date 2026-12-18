@@ -1,6 +1,6 @@
 import type {
   Audio, AudioOutput, ConnectionStatus, DeviceState, Display, DisplayBrightness, EQBand,
-  Envelope, Info, NowPlaying, PlayState, PresetList, Source, StandbyMode, Update, ZoneState,
+  Envelope, Info, StreamingService, UpnpDeviceInfo, NowPlaying, PlayState, PresetList, Source, StandbyMode, Update, ZoneState,
 } from './types.js';
 import { EQ_PRESETS } from './types.js';
 import type { WirelessLink } from './signal.js';
@@ -25,6 +25,8 @@ export const PATHS = {
   networkState: '/system/network/state',
   wireless: '/system/network/wireless',
   sleepTimer: '/system/sleep_timer',
+  upnp: '/system/upnp',
+  services: '/system/services',
 } as const;
 
 const ZONE = 'ZONE1';
@@ -337,6 +339,18 @@ export class StreamMagicClient {
   }
 
   /** Current Wi-Fi link (`current` of /system/network/wireless): 0-100 signal, frequency, BSSID. Read-only; never scans. */
+  /** UPnP devices the streamer hosts (its media player on port 8050), with description URLs. */
+  async getUpnpDevices(): Promise<UpnpDeviceInfo[]> {
+    const data = await this.request<{ devices?: UpnpDeviceInfo[] }>(PATHS.upnp);
+    return data?.devices ?? [];
+  }
+
+  /** Streaming services built into the streamer (qobuz, tidal, amazon, deezer). */
+  async getServices(): Promise<StreamingService[]> {
+    const data = await this.request<{ services?: StreamingService[] }>(PATHS.services);
+    return data?.services ?? [];
+  }
+
   async getWirelessLink(): Promise<WirelessLink | undefined> {
     const data = await this.request<{ current?: WirelessLink }>(PATHS.wireless);
     return data?.current;

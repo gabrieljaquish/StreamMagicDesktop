@@ -190,3 +190,9 @@ export const EQ_PRESETS: Record<string, number[]> = {
   movie: [0, 1.4, -0.4, -2, -0.6, 0.6, 1.1],
   gaming: [3, 3, 1, -1, -1, 0.6, -0.2],
 };
+
+/** GET /system/upnp: UPnP devices hosted by the streamer. */
+export interface UpnpDeviceInfo { model?: string; name?: string; manufacturer?: string; udn?: string; description_url: string }
+
+/** GET /system/services: built-in streaming services. */
+export interface StreamingService { service_id: string; supported: boolean; app_visible?: boolean; version?: number }

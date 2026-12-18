@@ -42,3 +42,7 @@ once Phase 2 maps it.
 3. Windows (desktop app)
 4. Basic Linux distro support (desktop app / relay)
 5. Other systems (Chromebook etc., via the web app)
+
+## Future: cross-source search
+Research and design for one search box across local media, Spotify, TIDAL, Qobuz and radio:
+[CROSS-SOURCE-SEARCH.md](CROSS-SOURCE-SEARCH.md). PoC scope: local media + Spotify.

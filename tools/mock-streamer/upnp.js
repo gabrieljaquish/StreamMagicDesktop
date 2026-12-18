@@ -1,0 +1,120 @@
+// Fake UPnP devices for development and tests:
+//  * a media server (NAS) with ContentDirectory Browse, and Search unless `search: false`
+//  * a renderer like the streamer's (port 8050): AVTransport, plus a ContentDirectory that
+//    lists a "USB drive" (Browse only, no Search, like the CXN100 SE reports)
+import http from 'node:http';
+
+const esc = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
+const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const arg = (xml, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml); return m ? unesc(m[1]) : undefined; };
+
+/** A small library: Bill Evans, Miles Davis, a playlist. Tracks point at `baseUrl`/media/<id>.flac. */
+export function sampleLibrary() {
+  const objs = [
+    { id: 'music', parent: '0', container: true, cls: 'object.container.storageFolder', title: 'Music' },
+    { id: 'artists', parent: 'music', container: true, cls: 'object.container.storageFolder', title: 'By Artist' },
+    { id: 'ar-be', parent: 'artists', container: true, cls: 'object.container.person.musicArtist', title: 'Bill Evans Trio' },
+    { id: 'ar-md', parent: 'artists', container: true, cls: 'object.container.person.musicArtist', title: 'Miles Davis' },
+    { id: 'albums', parent: 'music', container: true, cls: 'object.container.storageFolder', title: 'Albums' },
+    { id: 'al-pij', parent: 'albums', container: true, cls: 'object.container.album.musicAlbum', title: 'Portrait in Jazz', artist: 'Bill Evans Trio' },
+    { id: 'al-wfd', parent: 'albums', container: true, cls: 'object.container.album.musicAlbum', title: 'Waltz for Debby', artist: 'Bill Evans Trio' },
+    { id: 'al-kob', parent: 'albums', container: true, cls: 'object.container.album.musicAlbum', title: 'Kind of Blue', artist: 'Miles Davis' },
+    { id: 'pl', parent: 'music', container: true, cls: 'object.container.storageFolder', title: 'Playlists' },
+    { id: 'pl-late', parent: 'pl', container: true, cls: 'object.container.playlistContainer', title: 'Late Night Bill Evans' },
+  ];
+  const tracks = [
+    ['al-pij', 1, 'Come Rain or Come Shine', 'Bill Evans Trio', 'Portrait in Jazz'],
+    ['al-pij', 2, 'Autumn Leaves', 'Bill Evans Trio', 'Portrait in Jazz'],
+    ['al-pij', 3, 'Witchcraft', 'Bill Evans Trio', 'Portrait in Jazz'],
+    ['al-wfd', 2, 'Waltz for Debby', 'Bill Evans Trio', 'Waltz for Debby'],
+    ['al-wfd', 1, 'My Foolish Heart', 'Bill Evans Trio', 'Waltz for Debby'],
+    ['al-kob', 1, 'So What', 'Miles Davis', 'Kind of Blue'],
+    ['al-kob', 2, 'Freddie Freeloader', 'Miles Davis', 'Kind of Blue'],
+  ].map(([parent, n, title, artist, album], i) => ({ id: `t${i}`, parent, container: false, cls: 'object.item.audioItem.musicTrack', title, artist, album, n }));
+  const playlist = ['t4', 't3'].map((ref, i) => ({ ...tracks.find((t) => t.id === ref), id: `pl-late-${i}`, file: ref, parent: 'pl-late', n: undefined }));
+  return [...objs, ...tracks, ...playlist];
+}
+
+function didl(objs, baseUrl) {
+  const body = objs.map((o) => {
+    const common = `<dc:title>${esc(o.title)}</dc:title><upnp:class>${o.cls}</upnp:class>${o.artist ? `<upnp:artist role="AlbumArtist">${esc(o.artist)}</upnp:artist>` : ''}${o.album ? `<upnp:album>${esc(o.album)}</upnp:album>` : ''}`;
+    if (o.container) return `<container id="${o.id}" parentID="${o.parent}" childCount="${o.children ?? 0}" restricted="1">${common}${o.cls.includes('album') ? `<upnp:albumArtURI>${baseUrl}/art/${o.id}.jpg</upnp:albumArtURI>` : ''}</container>`;
+    return `<item id="${o.id}" parentID="${o.parent}" restricted="1">${common}${o.n ? `<upnp:originalTrackNumber>${o.n}</upnp:originalTrackNumber>` : ''}<res protocolInfo="http-get:*:audio/flac:*" duration="0:05:12.000" bitsPerSample="24" sampleFrequency="96000">${baseUrl}/media/${o.file ?? o.id}.flac</res></item>`;
+  }).join('');
+  return `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">${body}</DIDL-Lite>`;
+}
+
+/** Evaluate the subset of UPnP search criteria our client sends. */
+function evalCriteria(c, o) {
+  const fieldOf = (f) => ({ 'dc:title': o.title, 'upnp:artist': o.artist, 'dc:creator': o.artist, 'upnp:album': o.album, 'upnp:class': o.cls })[f] ?? '';
+  const clauses = [...c.matchAll(/([\w:]+)\s+(contains|derivedfrom|=)\s+"((?:[^"\\]|\\.)*)"/g)];
+  const cls = clauses.filter((m) => m[1] === 'upnp:class');
+  const text = clauses.filter((m) => m[1] !== 'upnp:class');
+  const unq = (s) => s.replace(/\\(.)/g, '$1').toLowerCase();
+  const clsOk = cls.every((m) => (m[2] === 'derivedfrom' ? o.cls.startsWith(m[3]) : o.cls === m[3]));
+  const textOk = !text.length || text.some((m) => String(fieldOf(m[1])).toLowerCase().includes(unq(m[3])));
+  return clsOk && textOk;
+}
+
+export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = true, renderer = false, library = sampleLibrary() } = {}) {
+  const calls = [];
+  const av = { uri: '', next: '', state: 'STOPPED' };
+  let baseUrl = '';
+  for (const o of library) o.children = library.filter((x) => x.parent === o.id).length;
+  const deviceType = renderer ? 'urn:schemas-upnp-org:device:MediaRenderer:1' : 'urn:schemas-upnp-org:device:MediaServer:1';
+  const services = [['ContentDirectory', '/cd']].concat(renderer ? [['AVTransport', '/avt']] : []);
+  const description = () => `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>0</minor></specVersion><device><deviceType>${deviceType}</deviceType><friendlyName>${esc(name)}</friendlyName><manufacturer>Mock</manufacturer><modelName>Mock</modelName><UDN>uuid:${udn}</UDN><serviceList>${services.map(([s, p]) => `<service><serviceType>urn:schemas-upnp-org:service:${s}:1</serviceType><serviceId>urn:upnp-org:serviceId:${s}</serviceId><controlURL>${p}</controlURL><eventSubURL>${p}/evt</eventSubURL><SCPDURL>${p}.xml</SCPDURL></service>`).join('')}</serviceList></device></root>`;
+
+  const reply = (res, action, svc, out) => res.writeHead(200, { 'Content-Type': 'text/xml; charset="utf-8"' }).end(
+    `<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:${action}Response xmlns:u="${svc}">${Object.entries(out).map(([k, v]) => `<${k}>${esc(v)}</${k}>`).join('')}</u:${action}Response></s:Body></s:Envelope>`);
+  const fault = (res, code, desc) => res.writeHead(500, { 'Content-Type': 'text/xml' }).end(`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>${code}</errorCode><errorDescription>${desc}</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`);
+
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://x');
+      if (u.pathname === '/description.xml') { res.writeHead(200, { 'Content-Type': 'text/xml' }).end(description()); return; }
+      if (u.pathname.startsWith('/media/')) { res.writeHead(200, { 'Content-Type': 'audio/flac' }).end(''); return; }
+      const action = /#(\w+)"?$/.exec(req.headers.soapaction ?? '')?.[1];
+      if (req.method !== 'POST' || !action) { res.writeHead(404).end(); return; }
+      calls.push({ path: u.pathname, action, body });
+      if (u.pathname === '/cd') {
+        const svc = 'urn:schemas-upnp-org:service:ContentDirectory:1';
+        if (action === 'GetSearchCapabilities') return reply(res, action, svc, { SearchCaps: search ? 'dc:title,upnp:artist,upnp:album,upnp:class' : '' });
+        if (action === 'GetSystemUpdateID') return reply(res, action, svc, { Id: '7' });
+        if (action === 'Browse') {
+          const id = arg(body, 'ObjectID'); const start = Number(arg(body, 'StartingIndex')); const count = Number(arg(body, 'RequestedCount')) || 9999;
+          const kids = library.filter((o) => o.parent === id);
+          const page = kids.slice(start, start + count);
+          return reply(res, action, svc, { Result: didl(page, baseUrl), NumberReturned: page.length, TotalMatches: kids.length, UpdateID: 7 });
+        }
+        if (action === 'Search') {
+          if (!search) return fault(res, 401, 'Invalid Action');
+          const c = arg(body, 'SearchCriteria'); const count = Number(arg(body, 'RequestedCount')) || 9999;
+          const hits = library.filter((o) => evalCriteria(c, o)).slice(0, count);
+          return reply(res, action, svc, { Result: didl(hits, baseUrl), NumberReturned: hits.length, TotalMatches: hits.length, UpdateID: 7 });
+        }
+      }
+      if (u.pathname === '/avt') {
+        const svc = 'urn:schemas-upnp-org:service:AVTransport:1';
+        if (action === 'SetAVTransportURI') { av.uri = arg(body, 'CurrentURI'); av.next = ''; return reply(res, action, svc, {}); }
+        if (action === 'SetNextAVTransportURI') { av.next = arg(body, 'NextURI'); return reply(res, action, svc, {}); }
+        if (action === 'Play') { av.state = 'PLAYING'; return reply(res, action, svc, {}); }
+        if (action === 'Stop') { av.state = 'STOPPED'; return reply(res, action, svc, {}); }
+        if (action === 'GetPositionInfo') return reply(res, action, svc, { Track: 1, TrackURI: av.uri, RelTime: '0:00:10' });
+        if (action === 'GetTransportInfo') return reply(res, action, svc, { CurrentTransportState: av.state });
+      }
+      fault(res, 401, 'Invalid Action');
+    });
+  });
+
+  return {
+    server, calls, av, library,
+    /** Simulate the renderer moving on to the queued next track. */
+    advance() { if (av.next) { av.uri = av.next; av.next = ''; } },
+    get descriptionUrl() { return `${baseUrl}/description.xml`; },
+    listen: (port = 0, host = '127.0.0.1') => new Promise((r) => server.listen(port, host, () => { baseUrl = `http://${host}:${server.address().port}`; r(server.address().port); })),
+    close: () => new Promise((r) => { server.close(() => r()); server.closeAllConnections(); }),
+  };
+}

@@ -61,6 +61,7 @@ docker build -t streammagic-web . && docker run -d --network host -e SMD_DEVICE=
 | Path | What it is |
 |---|---|
 | `packages/smoip-client` | Typed SMOIP client: WebSocket, live subscriptions, reconnect, heartbeat |
+| `packages/search` | Global search: network media servers, the streamer's USB drive, internet radio ([design](docs/CROSS-SOURCE-SEARCH.md)) |
 | `apps/ui` | React UI shared by the desktop app and the browser version |
 | `apps/desktop` | Tauri 2 shell; talks to the streamer from Rust (`tauri-plugin-websocket`) |
 | `apps/relay` | Small Node server for the browser version (LAN-only allow-list) |
