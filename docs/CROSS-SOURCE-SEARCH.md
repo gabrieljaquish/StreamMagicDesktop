@@ -34,7 +34,7 @@ are two separate problems per source:
 
 | Source | How we search | How the streamer plays it | Confidence |
 |---|---|---|---|
-| Local media (UPnP/DLNA servers on the LAN) | UPnP ContentDirectory `Search` (or a cached `Browse` index when a server can't search) | Streamer's own UPnP renderer on port 8050 (`SetAVTransportURI` + `Play`), or SMOIP `queue/add` | Search: documented. Play: hypothesis, needs a write test |
+| Local media (UPnP/DLNA servers on the LAN) | UPnP ContentDirectory `Search` (or a cached `Browse` index when a server can't search) | Streamer's own UPnP renderer on port 8050 (`SetAVTransportURI` + `Play`), or SMOIP `queue/add` | Search: documented. Renderer and its formats verified; playback needs a write test |
 | Spotify | Spotify Web API `GET /search` (user signs in with their own account) | Spotify Connect: Web API `PUT /me/player/play?device_id=<streamer>` | Documented. Needs Premium and the streamer showing in the user's device list |
 | TIDAL | TIDAL Developer API v2 `GET /searchResults/{query}` | **Unknown.** TIDAL Connect has no third-party controller API. The StreamMagic app plays TIDAL through the streamer's built-in TIDAL client somehow | Search: documented. Play: unknown, needs a traffic capture |
 | Qobuz | No public API (Qobuz no longer issues developer credentials) | **Unknown**, same as TIDAL. Qobuz Connect is controllable from Qobuz's own apps only | Blocked on both halves without the capture |
@@ -185,8 +185,14 @@ One row per source:
   2. UPnP AVTransport on the streamer (`:8050`, verified present): `SetAVTransportURI`
      with the item's `res` URL and DIDL metadata, then `Play`. Standard, and works for
      single tracks; for albums use `SetNextAVTransportURI` or our own queue.
-  3. If the streamer exposes its own ContentDirectory (verified present on 8050, contents
-     being probed now), it may already aggregate LAN servers in the form the app uses.
+  The renderer's `GetProtocolInfo` sink lists FLAC, WAV, AIFF, DSF/DFF, MP3, AAC/M4A,
+  OGG, WMA and L16 (verified by E1), so any normal library file can be sent this way.
+* **The streamer's own ContentDirectory is an empty stub** (verified by E1): no search or
+  sort capabilities, `SystemUpdateID` 0, root holds 0 items. It does not re-publish LAN
+  libraries or services, so local search must talk to the media servers directly.
+* **VLANs:** E1's SSDP scan from Gabe's Mac (10.0.10.x) got no replies at all, not even from
+  the streamer (10.0.20.x): multicast does not cross the VLANs. Settings therefore needs an
+  **"Add media server by address"** field next to discovery.
 
 ### Spotify
 
@@ -239,10 +245,18 @@ One row per source:
   that.
 * **Play: unknown,** same as TIDAL. Qobuz Connect (on Gen 4 units since 2025) can only be
   driven from Qobuz's own apps ([Qobuz help](https://help.qobuz.com/en/articles/313603-can-qobuz-connect-be-used-via-a-third-party-app)).
+* Qobuz says it issues an `app_id` on request (api@qobuz.com), but has told individual
+  developers it won't; worth one email as an open-source project.
 * **Ways forward:** (a) if E3 shows the StreamMagic app searches *through the streamer*
   (rather than calling Qobuz directly), we can do the same; (b) apply to Qobuz for a
   partner key as an open-source project; (c) otherwise ship Qobuz as "Open in Qobuz"
   only, and leave it out of search.
+
+### Roon (optional, later)
+
+`ROON` is a source on the streamer (verified). Roon's extension API can search a Roon
+library and play to the streamer as a Roon Ready zone. Only worth it for Roon users, and
+the Roon Core has to approve the extension.
 
 ### Internet radio
 
@@ -280,6 +294,8 @@ Rules that fall out of this:
   `SPOTIFY` is not a source).
 * Search results are never hidden just because a unit can't play them; they show a
   disabled play button with the reason ("This streamer can't play Amazon Music").
+* Cambridge's Qobuz page names only the CXN V2, 851N and Edge for in-app Qobuz among older
+  units, another reason to trust `system/services` over a model list.
 * Older units are on older API versions (HA notes Gen 1 vs Gen 4 differences); expect SMOIP
   parameter differences and test before claiming support.
 
@@ -290,7 +306,7 @@ off (the streamer is normally loud on HDMI1 and shared with the house).
 
 | # | What | Type | Answers |
 |---|---|---|---|
-| E1 | UPnP probe: streamer's 8050 description, its ContentDirectory (`GetSearchCapabilities`, top-level `Browse`), SSDP scan for LAN media servers and their search support | Read-only (running now) | What the streamer's own ContentDirectory exposes; which local libraries exist and can search |
+| E1 | UPnP probe: streamer's 8050 description, its ContentDirectory, SSDP scan for LAN media servers, 40 guessed SMOIP search/browse paths ([results](search-probe-2026-12-18.md), script `tools/search_probe.py`) | Read-only, **done** | Streamer's ContentDirectory is empty; renderer formats listed; all search/browse guesses 404; SSDP blocked across VLANs, so LAN servers still unknown. Rerun from the streamer's VLAN or with a known server address |
 | E2 | In the StreamMagic app, save one TIDAL album and one Qobuz album as presets, then `GET /smoip/presets/list` | Read-only on our side (Gabe saves presets) | The `type`/`class`/ID format the streamer uses for service items; strong hint for the play command |
 | E3 | Capture the StreamMagic app's WebSocket while playing a TIDAL album, a Qobuz album, a local album and a search | Traffic capture, **needs Gabe's OK** | The exact SMOIP play/queue commands, and whether the app searches TIDAL/Qobuz itself or via the streamer |
 | E4 | Play one local FLAC via the streamer's AVTransport `SetAVTransportURI` + `Play` | Write, **needs OK** | Whether route 2 for local media works and which SMOIP source it shows |
@@ -331,8 +347,8 @@ discovery, index, search and playback about a week; Spotify a few days.
 
 ## Sources
 
-* Our captures: `captures/20261218-101643/` (no search/browse endpoints; `system/services`;
-  UPnP on 8050).
+* Our captures: `captures/20261218-101643/` and `captures/20261218-113538-search-probe/`
+  (Gabe's Mac only; summary in [search-probe-2026-12-18.md](search-probe-2026-12-18.md)).
 * [Cambridge Audio: built-in streaming services](https://www.cambridgeaudio.com/gbr/en/faqs/built-streaming-services-edge-nq)
 * [Cambridge Audio CXN100 product page](https://cambridgeaudio.com/usa/en/products/hi-fi/cx-series/cxn100)
 * [What Hi-Fi: Qobuz Connect on Cambridge Audio](https://www.whathifi.com/hi-fi/music-streamers/qobuz-connect-is-now-available-on-the-latest-cambridge-audio-streaming-products)
