@@ -214,8 +214,8 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .sgroup-card { position: relative; overflow: hidden; border-radius: var(--r-xl); border: 1px solid var(--hairline);
   background-color: var(--surface-1);
   background-image:
-    radial-gradient(60% 40% at 22% 10%, color-mix(in oklab, var(--accent) calc(var(--glow-strength) * 45%), transparent), transparent 75%),
-    radial-gradient(45% 35% at 85% 55%, color-mix(in oklab, var(--ring-end) calc(var(--glow-strength) * 30%), transparent), transparent 75%);
+    radial-gradient(38% 30% at 50% 50%, color-mix(in oklab, var(--ring-end) calc(var(--glow-strength) * 30%), transparent), transparent 80%),
+    radial-gradient(65% 50% at 50% 50%, color-mix(in oklab, var(--accent) calc(var(--glow-strength) * 45%), transparent), transparent 75%);
   background-size: var(--sw, 100%) var(--sh, 100%);
   background-position: calc(-1 * var(--ox, 0px)) calc(-1 * var(--oy, 0px));
   background-repeat: no-repeat;
