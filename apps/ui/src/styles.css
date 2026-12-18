@@ -172,11 +172,15 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 .rail { display: grid; border-radius: var(--r-lg); padding: 6px; background: var(--rail-bg); box-shadow: var(--rail-inset); }
 .rail.few { grid-auto-flow: column; grid-auto-columns: 150px; width: max-content; }
 .rail-in { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 18px 6px 16px; border-radius: 12px; min-width: 0;
-  color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; position: relative;
+  color: var(--text-1); font-size: 12px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; position: relative;
   transition: color var(--dur-fast), background var(--dur-med), box-shadow var(--dur-med), opacity var(--dur-fast); }
+/* Every tray item (icon, label or brand logo) is drawn in the theme's text colour and dimmed with
+   the same opacity, so official logos (which can't be recoloured) match our own icons exactly. */
+.rail-in > * { opacity: var(--rail-dim, .5); transition: opacity var(--dur-fast); }
+.rail-in:hover:not(.on) > * { opacity: .85; }
+.rail-in.on > * { opacity: 1; }
 .rail-in + .rail-in::before { content: ""; position: absolute; left: 0; top: 24%; bottom: 24%; width: 1px; background: var(--hairline); }
 .rail-in.on::before, .rail-in.on + .rail-in::before { display: none; }
-.rail-in:hover:not(.on) { color: var(--text-1); }
 .rail-in.on { color: var(--text-1); background: linear-gradient(180deg, color-mix(in oklab, var(--text-1) 8%, transparent), color-mix(in oklab, var(--text-1) 2%, transparent));
   box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text-1) 9%, transparent), 0 4px 14px rgba(0,0,0,.3); }
 [data-theme="light"] .rail-in.on { background: var(--surface-1); box-shadow: var(--shadow-1); }

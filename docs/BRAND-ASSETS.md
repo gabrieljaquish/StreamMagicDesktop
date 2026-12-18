@@ -26,6 +26,11 @@ logos are never used as StreamSorcerer's own branding, in its app icon or in mar
   uniformly, with their aspect ratio kept.
 - **Monochrome.** White on dark backgrounds and black on light, as the owners' guidelines allow. A
   logo is never tinted with the app's accent colour and never gets a glow or gradient.
+- **Same dimming as everything else in the tray.** Unselected tray items, our icons and labels
+  included, are drawn in the theme's text colour at 50% opacity (85% on hover, full when selected),
+  so a logo is shown exactly like its neighbours. The artwork itself is untouched. None of the
+  guidelines we follow mentions opacity, and Spotify's asks only that the logo stays clear of busy
+  or low-contrast areas; the dimmed logos keep the same contrast as the text labels next to them.
 - **Labels, not endorsement.** Logos only name the input they switch to. Nothing in the app
   suggests a partnership.
 - **Our own icons elsewhere.** Where an owner forbids or doesn't publish a logo for this use, we show
