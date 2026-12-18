@@ -229,6 +229,8 @@ One row per source:
 
 ### Spotify
 
+_What Spotify and Qobuz would really take, with a capture plan: [SPOTIFY-QOBUZ-ACCESS.md](SPOTIFY-QOBUZ-ACCESS.md)._
+
 * **Search:** `GET https://api.spotify.com/v1/search?q=…&type=artist,album,track,playlist`.
   Since Feb 2026, apps in the free tier (now called the Personal tier) get at most
   **10 results per type** per call (paging with `offset` still works) and a new
