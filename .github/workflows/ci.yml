@@ -63,7 +63,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
       # tauri::generate_context! needs the built UI to exist.
-      - run: npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/ui
+      - run: npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/search && npm run build -w @streamsorcerer/ui
       - run: cargo check --locked
         working-directory: apps/desktop/src-tauri
 

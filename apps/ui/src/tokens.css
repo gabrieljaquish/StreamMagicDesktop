@@ -1,0 +1,71 @@
+/*
+ * Design tokens. Themes and accents are data attributes on <html>
+ * (data-theme="dark|light", data-accent="amber|…"), set by theme.ts.
+ */
+:root {
+  /* Radii */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 22px; --r-pill: 999px;
+  /* Spacing (4 px scale) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  /* Motion */
+  --dur-fast: 120ms; --dur-med: 220ms; --dur-slow: 400ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  /* Type */
+  --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --success: #3FB68B; --warning: #E8A33D; --danger: #E5534B;
+}
+
+/* Graphite (dark) */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #0E0F11; --surface-1: #17181B; --surface-2: #202227; --surface-3: #2A2C32; --surface-raised: #23252A;
+  --hairline: rgba(255, 255, 255, .07);
+  --text-1: #F2F0EC; --text-2: #A9A69F; --text-3: #7A776F;
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, .35);
+  --shadow-2: 0 20px 50px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
+  --shadow-pop: 0 18px 40px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08);
+  --rail-bg: linear-gradient(180deg, #121316, #1A1B1F);
+  --rail-inset: inset 0 1px 3px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .04), 0 1px 0 rgba(255, 255, 255, .05);
+  --ring-track-top: rgba(255, 255, 255, .12); --ring-track-bottom: rgba(255, 255, 255, .04);
+  --glow-strength: .55;
+}
+
+/* Ivory (light) */
+[data-theme="light"] {
+  color-scheme: light;
+  --surface-0: #F5F3EF; --surface-1: #FFFFFF; --surface-2: #ECE9E3; --surface-3: #E2DED6; --surface-raised: #FFFFFF;
+  --hairline: rgba(0, 0, 0, .08);
+  --text-1: #1B1A18; --text-2: #55524C; --text-3: #7C786F;
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, .12);
+  --shadow-2: 0 18px 40px rgba(60, 50, 30, .16), 0 0 0 1px rgba(0, 0, 0, .05);
+  --shadow-pop: 0 14px 34px rgba(60, 50, 30, .18), 0 0 0 1px rgba(0, 0, 0, .08);
+  --rail-bg: linear-gradient(180deg, #E6E2DA, #EFECE6);
+  --rail-inset: inset 0 1px 3px rgba(0, 0, 0, .12), inset 0 0 0 1px rgba(0, 0, 0, .04), 0 1px 0 rgba(255, 255, 255, .8);
+  --ring-track-top: rgba(0, 0, 0, .10); --ring-track-bottom: rgba(0, 0, 0, .05);
+  --glow-strength: .35;
+}
+
+/* Accents. --accent-text is the accent darkened enough for small text on light surfaces. */
+:root, [data-accent="amber"] { --accent: #E8A33D; --accent-fg: #1A1206; --ring-start: #B8561F; --ring-end: #FFD27A; }
+[data-accent="copper"]   { --accent: #D9774B; --accent-fg: #1A0C05; }
+[data-accent="brass"]    { --accent: #C9A227; --accent-fg: #171103; }
+[data-accent="emerald"]  { --accent: #3FB68B; --accent-fg: #04140D; }
+[data-accent="sapphire"] { --accent: #4C7DF0; --accent-fg: #FFFFFF; }
+[data-accent="rose"]     { --accent: #E26D8C; --accent-fg: #1A0509; }
+[data-accent="graphite"] { --accent: #9AA0A6; --accent-fg: #0E0F11; }
+
+/* Derived from --accent wherever it is set (album tint overrides it on .app). */
+:root, .app {
+  --accent-hover: color-mix(in oklab, var(--accent) 82%, white);
+  --accent-press: color-mix(in oklab, var(--accent) 85%, black);
+  --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 40%, transparent);
+  --accent-text: var(--accent);
+  --ring-mid: var(--accent);
+}
+:root:not([data-accent="amber"]), .app[style*="--accent"] {
+  --ring-start: color-mix(in oklab, var(--accent) 62%, black);
+  --ring-end: color-mix(in oklab, var(--accent) 55%, white);
+}
+[data-theme="light"], [data-theme="light"] .app { --accent-text: color-mix(in oklab, var(--accent) 70%, black); }

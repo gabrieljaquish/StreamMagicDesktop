@@ -5,10 +5,12 @@ import {
   type ResultKind, type SearchProgress, type SearchResult, type ServerStatus, type SourceId,
 } from '@streamsorcerer/search';
 import type { SearchApi } from './useSearch';
+import { Switch } from './controls';
+import { IconChevronRight, IconDisc, IconHistory, IconList, IconMusic, IconPlay, IconRadio, IconSearch, IconUser } from './icons';
 
 type Run = (p: Promise<unknown> | undefined) => void;
 
-const KIND_ICON: Record<ResultKind, string> = { artist: '👤', album: '💿', song: '♪', playlist: '☰', station: '📻' };
+const KIND_ICON: Record<ResultKind, (p: { size?: number }) => React.ReactElement> = { artist: IconUser, album: IconDisc, song: IconMusic, playlist: IconList, station: IconRadio };
 const KIND_ORDER: ResultKind[] = ['artist', 'album', 'song', 'playlist', 'station'];
 const PLURAL: Record<ResultKind, string> = { artist: 'Artists', album: 'Albums', song: 'Songs', playlist: 'Playlists', station: 'Radio Stations' };
 
@@ -33,7 +35,7 @@ function Thumb({ r }: { r: SearchResult }) {
   const [broken, setBroken] = useState(false);
   return r.artUrl && !broken
     ? <img className="sr-thumb" src={r.artUrl} alt="" loading="lazy" onError={() => setBroken(true)} />
-    : <span className="sr-thumb sr-icon" aria-hidden>{KIND_ICON[r.kind]}</span>;
+    : <span className={`sr-thumb sr-icon k-${r.kind}`} aria-hidden>{React.createElement(KIND_ICON[r.kind], { size: 18 })}</span>;
 }
 
 function ResultRow({ r, active, onAct, onHover }: { r: SearchResult; active?: boolean; onAct(): void; onHover?(): void }) {
@@ -53,7 +55,7 @@ function ResultRow({ r, active, onAct, onHover }: { r: SearchResult; active?: bo
         <span className={`sr-source s-${r.source}`} title={r.origin}>{SOURCE_LABEL[r.source]}</span>
         {r.quality && <span className="muted small">{r.quality}</span>}
       </span>
-      <span className="sr-action" aria-hidden>{playable ? '▶' : '›'}</span>
+      <span className="sr-action" aria-hidden>{playable ? <IconPlay size={14} /> : <IconChevronRight size={16} />}</span>
     </div>
   );
 }
@@ -111,9 +113,9 @@ export function SearchBox({ api, run, onShowAll, nothingEnabled }: { api: Search
   return (
     <div className="searchbox" role="combobox" aria-expanded={open} aria-haspopup="listbox">
       <div className="sb-field">
-        <span className="sb-icon" aria-hidden>⌕</span>
+        <span className="sb-icon" aria-hidden><IconSearch size={16} /></span>
         {ghost && <span className="sb-ghost" aria-hidden><span className="sb-typed">{value}</span>{ghost.slice(value.length)}</span>}
-        <input ref={input} type="search" placeholder={nothingEnabled ? 'Search is off: turn on a source in Settings' : 'Search artists, albums, songs, playlists, radio…'}
+        <input ref={input} type="search" placeholder={nothingEnabled ? 'Search is off: turn on a source in Settings' : 'Search artists, albums, songs, radio…'}
           value={value} spellCheck={false} autoComplete="off" aria-autocomplete="both"
           onChange={(e) => { setValue(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
         <kbd className="sb-kbd muted small">⌘K</kbd>
@@ -125,7 +127,7 @@ export function SearchBox({ api, run, onShowAll, nothingEnabled }: { api: Search
               <div className="sb-head muted small">Recent searches</div>
               {api.recent.map((q, i) => (
                 <div key={q} className={`sr-row recent ${i === active ? 'active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setValue(q)}>
-                  <span className="sr-thumb sr-icon">↺</span><span className="sr-main"><span className="sr-title">{q}</span></span>
+                  <span className="sr-thumb sr-icon"><IconHistory size={16} /></span><span className="sr-main"><span className="sr-title">{q}</span></span>
                 </div>
               ))}
             </>
@@ -204,15 +206,19 @@ const STREAMING: { id: string; name: string; source: string }[] = [
   { id: 'qobuz', name: 'Qobuz', source: 'QOBUZ' },
 ];
 
-/** Settings > Search sources: "On the streamer" and "In global search" for every source. */
-export function SearchSourcesPane({ api, state }: { api: SearchApi; state: DeviceState }) {
+/** Which device source feeds which search provider ("In global search" column in Settings > Sources). */
+export const SEARCH_FOR_SOURCE: Record<string, SourceId> = { IR: 'radio', MEDIA_PLAYER: 'usb' };
+/** Streaming services on the streamer that global search can't reach yet. */
+export const NOT_SEARCHABLE = new Set(STREAMING.map((s) => s.source));
+
+/** Settings > Media servers: NAS and music servers that global search looks through. */
+export function MediaServersPane({ api }: { api: SearchApi }) {
   const { settings, setSettings } = api;
   const [scanning, setScanning] = useState(false);
   const [found, setFound] = useState<ServerStatus[] | null>(null);
   const [addr, setAddr] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
-  const setSource = (id: SourceId, on: boolean) => setSettings({ ...settings, sources: { ...settings.sources, [id]: on } });
   const addServers = (list: ServerStatus[], manual: boolean) => {
     const known = new Set(settings.servers.map((s) => s.url));
     const added = list.filter((s) => s.ok && !known.has(s.url)).map((s) => ({ url: s.url, name: s.name, enabled: true, manual }));
@@ -236,51 +242,24 @@ export function SearchSourcesPane({ api, state }: { api: SearchApi; state: Devic
     } finally { setScanning(false); }
   };
 
-  const streamerState = (id: string) => {
-    const src = state.sources.find((s) => s.id === id);
-    return !src ? 'Not available' : src.ui_selectable === false ? 'Hidden' : 'Enabled';
-  };
-
   return (
-    <section className="search-sources">
-      <div className="setting"><span>Search sources</span>
-        <span className="muted small">Choose what the search box at the top looks through</span></div>
-      <div className="ss-grid">
-        <span className="muted small">Source</span><span className="muted small">On the streamer</span><span className="muted small">In global search</span>
-
-        <span>Network media servers<span className="muted small block">NAS and music servers (UPnP / DLNA)</span></span>
-        <span className="muted small">Built in</span>
-        <input type="checkbox" checked={settings.sources.local} onChange={(e) => setSource('local', e.target.checked)} />
-
-        <span>USB drive on the streamer<span className="muted small block">{api.streamerUpnp ? 'Found through the streamer’s media player' : 'Streamer’s media player not found'}</span></span>
-        <span className="muted small">Built in</span>
-        <input type="checkbox" checked={settings.sources.usb} onChange={(e) => setSource('usb', e.target.checked)} />
-
-        <span>Internet radio<span className="muted small block">radio-browser.info directory and your radio presets</span></span>
-        <span className="muted small">Built in</span>
-        <input type="checkbox" checked={settings.sources.radio} onChange={(e) => setSource('radio', e.target.checked)} />
-
-        {STREAMING.map((s) => (
-          <React.Fragment key={s.id}>
-            <span className="muted">{s.name}</span>
-            <span className="muted small">{streamerState(s.source)}</span>
-            <input type="checkbox" disabled checked={false} title="Searching streaming services isn’t supported yet" />
-          </React.Fragment>
-        ))}
+    <>
+      <div className="srow">
+        <div className="srow-label">Search network media servers<small>NAS and music servers (UPnP / DLNA) on your network</small></div>
+        <Switch label="Search network media servers" checked={settings.sources.local}
+          onChange={(v) => setSettings({ ...settings, sources: { ...settings.sources, local: v } })} />
       </div>
-      <p className="muted small">Streaming services can't be searched yet. They keep working on the streamer and in their own apps.</p>
-
       {settings.sources.local && (
         <div className="ss-servers">
-          <div className="row"><strong className="small">Media servers</strong>
-            <button className="link small" disabled={scanning} onClick={() => scan()}>{scanning ? 'Searching…' : 'Find on network'}</button></div>
+          <div className="row"><strong className="small">Your servers</strong>
+            <button className="btn secondary sm" disabled={scanning} onClick={() => scan()}>{scanning ? 'Searching…' : 'Find on network'}</button></div>
           {settings.servers.length === 0 && <p className="muted small">None added yet.</p>}
           {settings.servers.map((s) => {
             const st = api.library.status.get(s.url);
             return (
               <div key={s.url} className="ss-server">
-                <input type="checkbox" checked={s.enabled} title="Include in global search"
-                  onChange={(e) => setSettings({ ...settings, servers: settings.servers.map((x) => x.url === s.url ? { ...x, enabled: e.target.checked } : x) })} />
+                <Switch label="Include in global search" checked={s.enabled}
+                  onChange={(v) => setSettings({ ...settings, servers: settings.servers.map((x) => x.url === s.url ? { ...x, enabled: v } : x) })} />
                 <span>{st?.name ?? s.name ?? s.url}<span className="muted small block">{new URL(s.url).host}{st && !st.ok ? ` · unreachable: ${st.error}` : ''}</span></span>
                 <button className="link small" onClick={() => { api.library.reset(s.url); setSettings({ ...settings, servers: settings.servers.filter((x) => x.url !== s.url) }); }}>Remove</button>
               </div>
@@ -288,12 +267,12 @@ export function SearchSourcesPane({ api, state }: { api: SearchApi; state: Devic
           })}
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (addr.trim()) scan(addr.trim()); }}>
             <input placeholder="Server address, e.g. 10.0.20.5" value={addr} onChange={(e) => setAddr(e.target.value)} />
-            <button type="submit" disabled={scanning || !addr.trim()}>Add</button>
+            <button type="submit" className="btn secondary" disabled={scanning || !addr.trim()}>Add</button>
           </form>
           {msg && <p className="muted small">{msg}</p>}
           {found?.filter((f) => !f.ok).map((f) => <p key={f.url} className="muted small">{f.name}: {f.error}</p>)}
         </div>
       )}
-    </section>
+    </>
   );
 }

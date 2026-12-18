@@ -49,7 +49,7 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
         </p>
         <p className="muted small">Free and open source under the MIT License.<br />
           Not affiliated with or endorsed by Cambridge Audio. StreamMagic is a trademark of Cambridge Audio.</p>
-        <button onClick={onClose} autoFocus>OK</button>
+        <button className="btn primary" onClick={onClose} autoFocus>OK</button>
       </div>
     </div>
   );
