@@ -43,15 +43,41 @@ export const IconHistory = make(<><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d=
 export const IconChevronRight = make(<path d="m9 18 6-6-6-6" />);
 export const IconWifiOff = make(<><path d="M12 20h.01" /><path d="M8.5 16.43a5 5 0 0 1 7 0" /><path d="M2 8.82a15 15 0 0 1 4.17-2.65" /><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /><path d="M5 13a10 10 0 0 1 5.24-2.76" /><path d="m2 2 20 20" /></>);
 
+export const IconAirplay = IconCast;
+/** Google Cast style: screen with signal arcs in the corner. */
+export const IconChromecast = make(<><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" /><path d="M2 12a9 9 0 0 1 8 8" /><path d="M2 16a5 5 0 0 1 4 4" /><path d="M2 20h.01" /></>);
+/** Audio level bars (used for Spotify Connect). */
+export const IconBars = make(<><path d="M4 10v4" /><path d="M8 6v12" /><path d="M12 3v18" /><path d="M16 7v10" /><path d="M20 10v4" /></>);
+/** Sound waves (used for TIDAL Connect). */
+export const IconWaves = make(<><path d="M2 7c.6.5 1.2 1 2.5 1C7 8 7 6 9.5 6c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 17c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /></>);
+/** Vinyl record (used for Qobuz). */
+export const IconVinyl = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="2" /><path d="M6 12a6 6 0 0 1 6-6" /><path d="M18 12a6 6 0 0 1-6 6" /></>);
+/** Cable plug (coax and optical inputs). */
+export const IconCable = make(<><path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1" /><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9" /><path d="M21 21v-2h-4" /><path d="M3 5h4V3" /><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3" /></>);
+/** Concentric rings (Roon Ready). */
+export const IconRings = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>);
+export const IconPhone = make(<><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></>);
+
 /** Pick a generic glyph for a streamer source by its id or name (never a service logo). */
 export function sourceIcon(id: string, name = ''): (p: P) => React.ReactElement {
+  const byId: Record<string, (p: P) => React.ReactElement> = {
+    IR: IconRadio, HDMI1: IconTv, USB_AUDIO: IconUsb, SPDIF_COAX: IconCable, SPDIF_TOSLINK: IconCable,
+    MEDIA_PLAYER: IconServer, AIRPLAY: IconAirplay, CAST: IconChromecast, SPOTIFY: IconBars, TIDAL: IconWaves,
+    QOBUZ: IconVinyl, ROON: IconRings, QPLAY: IconPhone, BLUETOOTH: IconBluetooth,
+  };
+  if (byId[id]) return byId[id];
   const s = `${id} ${name}`.toLowerCase();
   if (/radio|iradio|podcast/.test(s)) return IconRadio;
   if (/hdmi|tv|arc/.test(s)) return IconTv;
   if (/usb/.test(s)) return IconUsb;
-  if (/optic|toslink|spdif|coax|digital/.test(s)) return IconDisc;
+  if (/optic|toslink|spdif|coax|digital/.test(s)) return IconCable;
   if (/bluetooth|bt/.test(s)) return IconBluetooth;
-  if (/airplay|cast|chromecast|roon|connect|spotify/.test(s)) return IconCast;
+  if (/spotify/.test(s)) return IconBars;
+  if (/tidal/.test(s)) return IconWaves;
+  if (/qobuz/.test(s)) return IconVinyl;
+  if (/roon/.test(s)) return IconRings;
+  if (/chromecast|cast/.test(s)) return IconChromecast;
+  if (/airplay|connect/.test(s)) return IconAirplay;
   if (/media|upnp|library|server/.test(s)) return IconServer;
   return IconMusic;
 }

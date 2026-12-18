@@ -76,3 +76,21 @@ test('source settings: show/hide and rename', async () => {
     assert.deepEqual(mock.log.find((l) => l.params?.source_id === 'QPLAY').params, { source_id: 'QPLAY', ui_selectable: true });
   } finally { await client.disconnect(); await mock.close(); }
 });
+
+test('livePosition: stale progress from an earlier track is ignored, and a run-past-the-end resyncs', () => {
+  const client = new StreamMagicClient({ transportFactory: () => { throw new Error('unused'); } });
+  const t0 = 1_000_000;
+  const s = client.state;
+  // New 163 s track in play_state; now_playing still carries the old 240 s track's progress.
+  s.playState = { state: 'play', position: 10, metadata: { duration: 163 } };
+  s.positionUpdatedAt = t0;
+  s.nowPlaying = { display: { progress: { position: 200, duration: 240 } } };
+  s.nowPlayingUpdatedAt = t0 + 500;
+  assert.equal(client.livePosition(t0 + 5000), 15);
+  // Everything has run well past the end: hide the position instead of pinning it at the end.
+  assert.equal(client.livePosition(t0 + 400_000), undefined);
+  // Fresh progress for the right track wins over an older play_state position.
+  s.nowPlaying = { display: { progress: { position: 60, duration: 163 } } };
+  s.nowPlayingUpdatedAt = t0 + 400_000;
+  assert.equal(client.livePosition(t0 + 402_000), 62);
+});

@@ -85,7 +85,7 @@ export function SourceRail({ host, sources, active, onSelect }: {
               onKeyDown={(e) => onKey(e, id)}
               onClick={() => !on && onSelect(id)}>
               <Icon size={22} />
-              <span className="rail-label">{s.name}</span>
+              <span className="rail-label">{railLabel(s.name)}</span>
             </button>
           );
         })}
@@ -117,4 +117,10 @@ export function SourceRail({ host, sources, active, onSelect }: {
       )}
     </div>
   );
+}
+
+/** Short label for the strip: drop a trailing "Connect" ("TIDAL Connect" → "TIDAL"); the full name is in the tooltip. */
+export function railLabel(name: string) {
+  const short = name.replace(/\s+connect$/i, '').trim();
+  return short || name;
 }
