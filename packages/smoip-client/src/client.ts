@@ -211,7 +211,7 @@ export class StreamMagicClient {
           s.positionUpdatedAt = Date.now();
         }
         break;
-      case PATHS.nowPlaying: s.nowPlaying = data as NowPlaying; break;
+      case PATHS.nowPlaying: s.nowPlaying = data as NowPlaying; s.nowPlayingUpdatedAt = Date.now(); break;
       case PATHS.audio: s.audio = data as Audio; break;
       case PATHS.audioOutput: s.audioOutput = data as AudioOutput; break;
       case PATHS.display: s.display = data as Display; break;
@@ -279,6 +279,12 @@ export class StreamMagicClient {
   /** Current position in seconds, interpolated while playing. */
   livePosition(now = Date.now()): number | undefined {
     const ps = this.state.playState;
+    // Prefer now_playing.display.progress, which the device keeps correct for streaming services.
+    const prog = this.state.nowPlaying?.display?.progress;
+    if (prog?.position !== undefined && this.state.nowPlayingUpdatedAt) {
+      const base = prog.position + (ps?.state === 'play' ? Math.floor((now - this.state.nowPlayingUpdatedAt) / 1000) : 0);
+      return prog.duration ? Math.min(base, prog.duration) : base;
+    }
     if (ps?.position === undefined) return undefined;
     if (ps.metadata?.duration && ps.position > ps.metadata.duration + 2) return undefined;
     if (ps.state !== 'play' || !this.state.positionUpdatedAt) return ps.position;
@@ -316,6 +322,17 @@ export class StreamMagicClient {
 
   recallPreset(id: number) { return this.request(PATHS.recallPreset, { zone: ZONE, preset: id }); }
   playRadioUrl(name: string, url: string) { return this.request(PATHS.radio, { zone: ZONE, name, url }); }
+
+  /**
+   * Change an input's settings: show/hide (`ui_selectable`), `name` (nameable inputs only;
+   * an empty name is rejected, so send default_name to reset), `tv_optimised` ('on'|'off'),
+   * `normalisation`, `power_control`. Verified on the CXN100 SE.
+   */
+  setSourceSettings(sourceId: string, fields: { ui_selectable?: boolean; name?: string; tv_optimised?: string; normalisation?: string; power_control?: string }) {
+    const params: Params = { source_id: sourceId };
+    for (const [k, v] of Object.entries(fields)) if (v !== undefined) params[k] = v;
+    return this.request(PATHS.sources, params);
+  }
 
   setDisplayBrightness(b: DisplayBrightness) { return this.request(PATHS.display, { brightness: b }); }
   setDeviceName(name: string) { return this.request(PATHS.info, { name }); }

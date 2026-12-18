@@ -12,7 +12,8 @@ export function createMockStreamer() {
     ['BLUETOOTH', 'Bluetooth', 'bluetooth', true, 5], ['CAST', 'Google Cast', 'stream.service.cast', false, 11],
     ['ROON', 'Roon Ready', 'stream.service.roon', false, 12], ['TIDAL', 'TIDAL Connect', 'stream.service.tidal', true, 9],
     ['QPLAY', 'QPlay', 'stream.service.qplay', false, 13], ['QOBUZ', 'Qobuz Connect', 'stream.service.qobuz', true, 10],
-  ].map(([id, name, cls, sel, order]) => ({ id, name, default_name: name, class: cls, nameable: false, ui_selectable: sel, ui_screen: 'NOW_PLAYING_FULL', description: name, description_locale: name, preferred_order: order }));
+  ].map(([id, name, cls, sel, order]) => ({ id, name, default_name: name, class: cls, nameable: cls.startsWith('digital'), ui_selectable: sel, ui_screen: 'NOW_PLAYING_FULL', description: name, description_locale: name, preferred_order: order,
+    ...(cls.startsWith('digital') ? { tv_optimised: id === 'USB_AUDIO' ? 'fixed_off' : 'off' } : {}) }));
   const ZONED = new Set(['/zone/state', '/zone/play_state', '/zone/play_state/position', '/zone/now_playing', '/zone/audio', '/zone/audio/output']);
 
   const s = {
@@ -23,9 +24,11 @@ export function createMockStreamer() {
     '/system/update': { early_update: false, update_available: false, updating: false },
     '/zone/state': { source: 'SPOTIFY', power: true, pre_amp_mode: true, pre_amp_state: 'on', volume_percent: 35, volume_db: -45, volume_step: 35, mute: false, cbus: 'off' },
     '/zone/play_state': { state: 'play', presettable: true, position: 42, mode_repeat: 'off', mode_shuffle: 'off',
-      metadata: { class: 'stream.service.spotify', source: 'SPOTIFY', title: 'So What', artist: 'Miles Davis', album: 'Kind of Blue', duration: 562, codec: 'Vorbis', sample_rate: 44100, sample_format: '16bit', bitrate: 320, lossless: false, art_url: '' } },
+      metadata: { class: 'stream.service.spotify', source: 'SPOTIFY', title: 'So What', artist: 'Miles Davis', album: 'Kind of Blue', duration: 562, art_url: '', mqa: 'none' } },
     '/zone/play_state/position': { position: 42 },
-    '/zone/now_playing': { state: 'PLAYING', source: { id: 'SPOTIFY', name: 'Spotify' }, allow_apd: false, listening_on: 'Listening on Mock Hi-Fi', controls: ['pause', 'play', 'play_pause', 'track_next', 'track_previous', 'toggle_shuffle', 'toggle_repeat', 'seek'] },
+    '/zone/now_playing': { state: 'PLAYING', source: { id: 'SPOTIFY', name: 'Spotify' }, allow_apd: false, listening_on: 'Listening on Mock Hi-Fi',
+      display: { line1: 'So What', line2: 'Miles Davis', line3: 'Kind of Blue', format: 'Lossless', mqa: 'none', class: 'stream.service.spotify', progress: { position: 42, duration: 562 } },
+      queue: { shuffle: 'off', repeat: 'off' }, controls: ['pause', 'play', 'play_pause', 'track_next', 'track_previous', 'toggle_shuffle', 'toggle_repeat', 'seek'] },
     '/zone/audio': { volume_limit_percent: 100, balance: 0, tilt_eq: { enabled: false, intensity: 15 },
       user_eq: { enabled: false, bands: [80, 120, 315, 800, 2000, 5000, 8000].map((freq, index) => ({ index, freq, gain: 0, q: index === 0 || index === 6 ? 0.8 : 1.24, filter: index === 0 ? 'LOWSHELF' : index === 6 ? 'HIGHSHELF' : 'PEAKING' })) } },
     '/zone/audio/output': { outputs: [] },
@@ -77,6 +80,15 @@ export function createMockStreamer() {
         set('/zone/play_state', { mode_repeat: p.mode_repeat === 'toggle' ? (ps.mode_repeat === 'off' ? 'all' : 'off') : p.mode_repeat });
       } else return err(path, 114, 'no control given');
       return ok(path);
+    }
+    if (path === '/system/sources' && writes.length) {
+      if (!('source_id' in params)) return err(path, 113, "'source_id' value missing");
+      const src = sources.find((x) => x.id === params.source_id);
+      if (!src) return err(path, 112, "Invalid 'source_id' value");
+      if ('name' in params && (!params.name || !src.nameable)) return err(path, 112, "Invalid 'name' value");
+      for (const k of ['name', 'ui_selectable', 'tv_optimised', 'normalisation', 'power_control']) if (k in params) src[k] = k === 'ui_selectable' ? params[k] === true || params[k] === 'true' : params[k];
+      push(path);
+      return ok(path, s[path]);
     }
     if (path === '/zone/recall_preset') {
       const pr = s['/presets/list'].presets.find((x) => x.id === Number(p.preset));

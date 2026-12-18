@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { resolveArtUrl, EQ_PRESETS, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@smd/smoip-client';
+import { resolveArtUrl, formatQuality, EQ_PRESETS, type Source, type StreamMagicClient, type DeviceState, type DisplayBrightness } from '@smd/smoip-client';
 import { useDevice, useRunner, useTick } from './useDevice';
 import { isTauri } from './transport';
+import { useTray, TRAY_TITLE_KEY } from './tray';
 
 const HOST_KEY = 'smd.host';
 
@@ -9,6 +10,7 @@ export function App() {
   const [host, setHost] = useState<string | null>(() => localStorage.getItem(HOST_KEY));
   const { client, state, status, error } = useDevice(host);
   const { run, toast } = useRunner();
+  useTray(client, state, status === 'connected');
   const [tab, setTab] = useState<'sources' | 'presets' | 'settings'>('presets');
 
   const connect = (h: string) => { localStorage.setItem(HOST_KEY, h); setHost(h); };
@@ -92,8 +94,8 @@ function NowPlayingPanel({ client, state, host, run }: PanelProps & { host: stri
   const can = (c: string) => !controls || controls.has(c);
   const idle = np?.state === 'PROMPT' || np?.state === 'NO_SIGNAL';
   const pos = client.livePosition();
-  const dur = md.duration;
-  const art = resolveArtUrl(host, md.art_url);
+  const dur = md.duration ?? np?.display?.progress?.duration;
+  const art = resolveArtUrl(host, md.art_url ?? np?.display?.art_url);
   const source = state.sources.find((s) => s.id === state.zone?.source) ?? np?.source;
   if (client.inStandby) {
     return (
@@ -107,7 +109,7 @@ function NowPlayingPanel({ client, state, host, run }: PanelProps & { host: stri
       </section>
     );
   }
-  const quality = [md.codec, md.sample_rate && `${(md.sample_rate / 1000).toFixed(1)} kHz`, md.sample_format, md.bitrate && `${md.bitrate} kbps`, md.lossless && 'Lossless', md.mqa && md.mqa !== 'none' && `MQA ${md.mqa}`].filter(Boolean).join(' · ');
+  const quality = formatQuality(md, np?.display);
 
   return (
     <section className="now">
@@ -120,8 +122,8 @@ function NowPlayingPanel({ client, state, host, run }: PanelProps & { host: stri
           <><h2>{np.display?.line1 ?? source?.name}</h2><div className="prompt">{np.display?.format ?? 'No signal'}</div></>
         ) : (
           <>
-            <h2>{md.title ?? md.name ?? 'Nothing playing'}</h2>
-            <div className="artist">{[md.artist, md.album ?? md.station].filter(Boolean).join(' — ')}</div>
+            <h2>{md.title ?? np?.display?.line1 ?? md.name ?? 'Nothing playing'}</h2>
+            <div className="artist">{[md.artist ?? np?.display?.line2, md.album ?? md.station ?? np?.display?.line3].filter(Boolean).join(' — ')}</div>
           </>
         )}
         {!idle && quality && <div className="quality">{quality}</div>}
@@ -314,6 +316,10 @@ function Settings({ client, state, run }: PanelProps) {
         </label>
       )}
 
+      <SourcesPane client={client} sources={state.sources} run={run} />
+
+      {isTauri && <TraySetting />}
+
       {state.update?.update_available && <p className="notice">A firmware update is available. Install it from the StreamMagic app.</p>}
 
       <div className="about muted small">
@@ -321,6 +327,55 @@ function Settings({ client, state, run }: PanelProps) {
         {state.network?.ipv4 && <> · {state.network.ipv4} on {state.network.type === 'wifi' ? `Wi-Fi “${state.network.name}” (${state.network.signal_bars ?? '?'}/3 bars)` : 'Ethernet'}</>}
         {state.network && !state.network.internet && <> · no internet</>}
       </div>
+    </div>
+  );
+}
+
+function TraySetting() {
+  const [on, setOn] = useState(() => localStorage.getItem(TRAY_TITLE_KEY) !== 'off');
+  return (
+    <label className="setting">
+      <span>Show the current track in the menu bar</span>
+      <input type="checkbox" checked={on} onChange={(e) => { localStorage.setItem(TRAY_TITLE_KEY, e.target.checked ? 'on' : 'off'); setOn(e.target.checked); }} />
+    </label>
+  );
+}
+
+/** Show/hide and rename inputs, like the StreamMagic app's Sources settings. */
+function SourcesPane({ client, sources, run }: { client: StreamMagicClient; sources: Source[]; run: Run }) {
+  const list = [...sources].sort((a, b) => (a.preferred_order ?? 99) - (b.preferred_order ?? 99));
+  return (
+    <div className="sources-pane">
+      <div className="setting"><span>Sources</span><span className="muted small">Hidden sources stay usable from their own apps (AirPlay, Cast, Roon…)</span></div>
+      {list.map((src) => <SourceRow key={src.id} client={client} src={src} run={run} />)}
+    </div>
+  );
+}
+
+function SourceRow({ client, src, run }: { client: StreamMagicClient; src: Source; run: Run }) {
+  const [name, setName] = useState<string | null>(null);
+  const commitName = () => {
+    if (name === null) return;
+    const v = name.trim() || src.default_name || src.name;
+    setName(null);
+    if (v !== src.name) run(client.setSourceSettings(src.id, { name: v }));
+  };
+  return (
+    <div className="source-row">
+      <input type="checkbox" title={src.ui_selectable ? 'Shown in the source list' : 'Hidden'} checked={src.ui_selectable !== false}
+        onChange={(e) => run(client.setSourceSettings(src.id, { ui_selectable: e.target.checked }))} />
+      {src.nameable ? (
+        <input className="source-name" value={name ?? src.name} onChange={(e) => setName(e.target.value)}
+          onBlur={commitName} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setName(null); }} />
+      ) : <span className="source-name fixed">{src.name}</span>}
+      <span className="muted small">{src.description && src.description !== src.name ? src.description : ''}</span>
+      {src.nameable && src.default_name && src.name !== src.default_name
+        ? <button className="link small" onClick={() => run(client.setSourceSettings(src.id, { name: src.default_name! }))}>Reset name</button>
+        : <span />}
+      {src.tv_optimised !== undefined && src.tv_optimised !== 'fixed_off' ? (
+        <label className="small muted tv"><input type="checkbox" checked={src.tv_optimised === 'on'}
+          onChange={(e) => run(client.setSourceSettings(src.id, { tv_optimised: e.target.checked ? 'on' : 'off' }))} /> TV optimised</label>
+      ) : <span />}
     </div>
   );
 }

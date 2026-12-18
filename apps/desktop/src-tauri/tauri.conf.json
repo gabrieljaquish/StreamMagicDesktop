@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "StreamMagic", "width": 920, "height": 780, "minWidth": 420, "minHeight": 560 }
+      { "label": "main", "title": "StreamMagic", "width": 920, "height": 780, "minWidth": 420, "minHeight": 560 }
     ],
     "security": { "csp": null }
   },

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Cambridge Audio StreamMagic local control API (SMOIP)
-  version: 0.3.0
+  version: 0.4.0
   summary: Unofficial, community-derived description of the local API on StreamMagic streamers.
   description: |
     **Unofficial.** Cambridge Audio does not publish this API. This spec is assembled from
@@ -33,6 +33,7 @@ info:
     | 12 | Missing path | no `path` |
     | 13 | Unknown path | path doesn't exist (`result` 404) |
     | 112 | Invalid '<param>' value | value rejected |
+    | 113 | '<param>' value missing | required param absent (e.g. source_id) |
     | 114 | '<param>' not available | e.g. `action`/`skip_track` with nothing playing |
 
     ## Prompts
@@ -135,9 +136,20 @@ paths:
   /smoip/system/sources:
     get:
       tags: [System]
-      operationId: getSources
-      summary: List input sources
-      x-verification: verified-read
+      operationId: getOrSetSources
+      summary: List input sources, or change one input's settings
+      description: |
+        Write with `source_id` plus the fields to change, e.g.
+        `?source_id=QPLAY&ui_selectable=true` or `{"source_id":"SPDIF_TOSLINK","name":"Turntable"}`.
+        Missing `source_id` gives code 113; an empty `name` gives 112 (send `default_name` to reset).
+      x-verification: verified-write
+      parameters:
+        - { name: source_id, in: query, description: Required for writes, schema: { type: string } }
+        - { name: ui_selectable, in: query, description: Show (true) or hide the input in the source list, schema: { type: boolean } }
+        - { name: name, in: query, description: Only for inputs with nameable=true, schema: { type: string, minLength: 1 } }
+        - { name: tv_optimised, in: query, description: "Digital inputs; 'fixed_off' inputs can't change", schema: { type: string, enum: ['on', 'off'] } }
+        - { name: normalisation, in: query, description: Spotify, schema: { type: string, enum: ['on', 'off'] } }
+        - { name: power_control, in: query, description: HDMI (CEC power follow), schema: { type: string, enum: ['on', 'off'] } }
       responses:
         '200':
           description: OK
@@ -899,7 +911,10 @@ components:
             text_locale: { type: string }
         display:
           type: object
-          description: Shown with NO_SIGNAL on digital inputs
+          description: >
+            Front-panel text. While playing: line1-3 title/artist/album, `format` is the quality
+            summary (e.g. "Lossless" on Spotify), `progress` {position, duration} in seconds is the
+            reliable position source. With NO_SIGNAL: input name and "No signal".
           example: {"line1":"TV (eARC)","line2":"ARC","format":"No signal","mqa":"none","playback_source":"TV (eARC)","class":"digital.arc"}
           properties:
             line1: { type: string }

@@ -3,5 +3,15 @@
   "identifier": "default",
   "description": "Main window: core APIs plus WebSocket access to the streamer.",
   "windows": ["main"],
-  "permissions": ["core:default", "websocket:default"]
+  "permissions": [
+    "core:default",
+    "core:tray:default",
+    "core:menu:default",
+    "core:image:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-unminimize",
+    "websocket:default"
+  ]
 }

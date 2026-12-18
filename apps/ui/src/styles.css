@@ -82,3 +82,9 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 .primary { background: var(--accent); color: var(--accent-fg); padding: 10px 20px; }
 .now.standby { grid-template-columns: 120px 1fr; align-items: center; }
 .prompt { color: var(--muted); font-size: 15px; background: var(--panel2); padding: 8px 12px; border-radius: 8px; align-self: flex-start; }
+
+.sources-pane { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--panel2); padding-top: 14px; }
+.source-row { display: grid; grid-template-columns: 24px minmax(140px, 220px) 1fr auto auto; gap: 10px; align-items: center; }
+.source-name { padding: 6px 8px; }
+.source-name.fixed { padding: 6px 9px; }
+.tv { display: flex; align-items: center; gap: 6px; }

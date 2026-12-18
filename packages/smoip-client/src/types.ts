@@ -33,6 +33,9 @@ export interface Source {
   preferred_order?: number;
   class?: string;
   ui_screen?: string;
+  tv_optimised?: string;
+  normalisation?: string;
+  power_control?: string;
   [k: string]: unknown;
 }
 
@@ -100,7 +103,13 @@ export interface NowPlaying {
   /** Present when state is 'PROMPT'. Names seen: STANDBY, SPOTIFY_READY_TO_PLAY, QOBUZ_SELECT_DEVICE. */
   prompt?: { name: string; text: string; text_locale?: string };
   /** Present when state is 'NO_SIGNAL' on a digital input. */
-  display?: { line1?: string; line2?: string; format?: string; mqa?: string; playback_source?: string; class?: string };
+  /** Front-panel text. While playing: line1-3 = title/artist/album, format = quality (e.g. "Lossless"), progress. */
+  display?: {
+    line1?: string; line2?: string; line3?: string; format?: string; mqa?: string;
+    playback_source?: string; class?: string; art_url?: string;
+    progress?: { position?: number; duration?: number };
+  };
+  queue?: { shuffle?: string; repeat?: string };
   controls?: TransportControl[];
 }
 
@@ -156,6 +165,7 @@ export interface DeviceState {
   /** Local time (ms) when playState.position was last reported. */
   positionUpdatedAt?: number;
   nowPlaying?: NowPlaying;
+  nowPlayingUpdatedAt?: number;
   audio?: Audio;
   audioOutput?: AudioOutput;
   display?: Display;
