@@ -6,8 +6,8 @@
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../ui/dist",
-    "beforeDevCommand": "npm run build -w @streamsorcerer/smoip-client && npm run dev -w @streamsorcerer/ui",
-    "beforeBuildCommand": "npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/ui"
+    "beforeDevCommand": "npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/search && npm run dev -w @streamsorcerer/ui",
+    "beforeBuildCommand": "npm run build -w @streamsorcerer/smoip-client && npm run build -w @streamsorcerer/search && npm run build -w @streamsorcerer/ui"
   },
   "app": {
     "windows": [
