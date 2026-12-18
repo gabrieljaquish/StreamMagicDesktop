@@ -10,3 +10,7 @@ their owners supply. Trademarks belong to their owners.
 | Qobuz | `qobuz/full-black.png` (QBZ_logo_black.png); `qobuz/full-white.png` is the same artwork in white, matching Qobuz's published white logo, on a transparent background | Qobuz press kit linked from https://community.qobuz.com/press (supplied by the project owner) | Unmodified, black or white only. Qobuz publishes no usage guide. |
 | TIDAL | `tidal/full-white.png`, `tidal/full-black.png` (horizontal logo, RGB) | TIDAL logo and fonts kit `TIDAL-LogoFonts-2021Q4.zip`, supplied by the project owner | Unmodified, black or white only. The kit's Nationale fonts are not included in this repo. |
 | AirPlay | none | Apple HIG forbids the AirPlay icon on interactive elements: https://developer.apple.com/design/human-interface-guidelines/airplay | Our own icon; the name "AirPlay" only. |
+| Roon Ready | none | Roon staff: third parties may use the name but not the logo: https://community.roonlabs.com/t/using-the-roon-logo/26086 | Our own icon; the name only. |
+| Google Cast | none | Google's Cast guidelines cover the Cast button in SDK sender apps and a linked marketing badge only: https://developers.google.com/cast/docs/ux_guidelines | Our own generic cast-screen glyph; the name "Google Cast". |
+| QPlay | none | Tencent publishes no QPlay logo or brand kit | Our own icon. |
+| Coax, Optical, TV, USB, Bluetooth | none | Generic inputs | Our own icons. |
