@@ -81,3 +81,4 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 
 .primary { background: var(--accent); color: var(--accent-fg); padding: 10px 20px; }
 .now.standby { grid-template-columns: 120px 1fr; align-items: center; }
+.prompt { color: var(--muted); font-size: 15px; background: var(--panel2); padding: 8px 12px; border-radius: 8px; align-self: flex-start; }

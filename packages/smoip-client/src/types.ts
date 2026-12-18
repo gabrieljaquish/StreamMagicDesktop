@@ -97,13 +97,19 @@ export interface NowPlaying {
   source?: { id: string; name: string };
   allow_apd?: boolean;
   listening_on?: string;
+  /** Present when state is 'PROMPT'. Names seen: STANDBY, SPOTIFY_READY_TO_PLAY, QOBUZ_SELECT_DEVICE. */
   prompt?: { name: string; text: string; text_locale?: string };
+  /** Present when state is 'NO_SIGNAL' on a digital input. */
+  display?: { line1?: string; line2?: string; format?: string; mqa?: string; playback_source?: string; class?: string };
   controls?: TransportControl[];
 }
 
 export interface Output { id: string; name: string }
 export interface AudioOutput { outputs?: Output[] }
 export interface Display { brightness: DisplayBrightness }
+export interface PowerSettings { power?: string; standby_mode?: StandbyMode; auto_power_down?: number }
+export interface NetworkState { state?: string; type?: string; name?: string; ipv4?: string; ipv6?: string; internet?: boolean; signal_bars?: number }
+export interface SleepTimer { active: boolean; duration: number; remaining: number; volume_ramp?: number; update_interval?: number }
 export interface Update { early_update?: boolean; update_available?: boolean; updating?: boolean }
 
 export interface Preset {
@@ -155,6 +161,9 @@ export interface DeviceState {
   display?: Display;
   update?: Update;
   presets?: PresetList;
+  power?: PowerSettings;
+  network?: NetworkState;
+  sleepTimer?: SleepTimer;
 }
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';

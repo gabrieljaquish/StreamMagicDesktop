@@ -21,6 +21,8 @@ export const PATHS = {
   presets: '/presets/list',
   recallPreset: '/zone/recall_preset',
   radio: '/stream/radio',
+  networkState: '/system/network/state',
+  sleepTimer: '/system/sleep_timer',
 } as const;
 
 const ZONE = 'ZONE1';
@@ -202,7 +204,9 @@ export class StreamMagicClient {
         s.positionUpdatedAt = Date.now();
         break;
       case PATHS.position:
-        if (typeof data?.position === 'number' && s.playState) {
+        // The CXN100 SE sometimes pushes an unrelated counter here (e.g. 124609 on a 128 s track).
+        if (typeof data?.position === 'number' && s.playState &&
+            !(s.playState.metadata?.duration && data.position > s.playState.metadata.duration + 2)) {
           s.playState = { ...s.playState, position: data.position };
           s.positionUpdatedAt = Date.now();
         }
@@ -213,6 +217,9 @@ export class StreamMagicClient {
       case PATHS.display: s.display = data as Display; break;
       case PATHS.update: s.update = data as Update; break;
       case PATHS.presets: s.presets = data as PresetList; break;
+      case PATHS.power: s.power = data; break;
+      case PATHS.networkState: s.network = data; break;
+      case PATHS.sleepTimer: s.sleepTimer = data; break;
       default: return;
     }
     this.state = { ...s };
@@ -245,7 +252,8 @@ export class StreamMagicClient {
 
   private async loadAll() {
     const required = [PATHS.info, PATHS.sources, PATHS.zoneState, PATHS.playState];
-    const optional = [PATHS.nowPlaying, PATHS.audio, PATHS.audioOutput, PATHS.display, PATHS.update, PATHS.presets];
+    const optional = [PATHS.nowPlaying, PATHS.audio, PATHS.audioOutput, PATHS.display, PATHS.update, PATHS.presets,
+      PATHS.power, PATHS.networkState, PATHS.sleepTimer];
     await Promise.all(required.map((p) => this.request(p)));
     // Not every model supports every resource; don't fail the connection over these.
     await Promise.allSettled(optional.map((p) => this.request(p)));
@@ -255,6 +263,7 @@ export class StreamMagicClient {
     const paths = [
       PATHS.info, PATHS.sources, PATHS.zoneState, PATHS.playState, PATHS.position, PATHS.nowPlaying,
       PATHS.audio, PATHS.audioOutput, PATHS.display, PATHS.update, PATHS.presets,
+      PATHS.power, PATHS.networkState, PATHS.sleepTimer,
     ];
     // The device answers a subscribe with a normal response carrying current state. Wait for
     // those, or a stray subscribe response could be taken as the answer to a later command.
@@ -271,6 +280,7 @@ export class StreamMagicClient {
   livePosition(now = Date.now()): number | undefined {
     const ps = this.state.playState;
     if (ps?.position === undefined) return undefined;
+    if (ps.metadata?.duration && ps.position > ps.metadata.duration + 2) return undefined;
     if (ps.state !== 'play' || !this.state.positionUpdatedAt) return ps.position;
     const pos = ps.position + Math.floor((now - this.state.positionUpdatedAt) / 1000);
     const dur = ps.metadata?.duration;
@@ -283,6 +293,7 @@ export class StreamMagicClient {
   setStandbyMode(mode: StandbyMode) { return this.request(PATHS.power, { standby_mode: mode }); }
   setAutoPowerDown(seconds: number) { return this.request(PATHS.power, { auto_power_down: seconds }); }
 
+  /** Note: the device unmutes on any volume change. */
   setVolume(percent: number) {
     const v = Math.max(0, Math.min(100, Math.round(percent)));
     return this.request(PATHS.zoneState, { zone: ZONE, volume_percent: v });

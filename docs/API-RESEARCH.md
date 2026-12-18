@@ -1,6 +1,6 @@
 # StreamMagic local API: research notes
 
-_Status: desk research done 2026-12-18, then verified read-only against our CXN100 SE (API 1.12, service pack v142-b-017) the same day. Writes not yet exercised._
+_Status: desk research done 2026-12-18, then verified read-only against our CXN100 SE (API 1.12, service pack v142-b-017) the same day. Writes tested live the same day; see below._
 
 ## Summary
 
@@ -72,10 +72,31 @@ not Eco.
   port 80 plus AirPlay (7000), Spotify Connect and Google Cast (8009).
   Discovery = browse `_http._tcp`, then confirm with `GET /smoip/system/info`.
 
+## Live control test and endpoint hunt (2026-12-18)
+
+* Every app control worked against the real unit over WebSocket (display, mute, volume,
+  power, source, EQ presets and bands, balance); replies in 15 to 50 ms carrying full state.
+  All settings were restored afterwards and read back identical.
+* The WebSocket **requires an `Origin` header**. Setting the volume **unmutes**.
+* The position push can be a bogus counter (124609 s on a 128 s track); the client ignores it.
+* ~4,000 parameterless GETs found these extra resources: `system/network/state`,
+  `system/network/wireless`, `system/sleep_timer`, `system/zones`, `queue/info`,
+  `zone/messages` (empty), and per-source settings for AIRPLAY, CAST, ROON, USB_AUDIO.
+  Everything is in the spec (v0.3, 33 paths).
+* WebSocket error codes: 2 parse error, 12 missing path, 13 unknown path, 112 invalid value,
+  114 not available.
+* Prompts come from `zone/now_playing` (`state: PROMPT` + `prompt`, or `NO_SIGNAL` + `display`).
+  Seen: STANDBY, SPOTIFY_READY_TO_PLAY, QOBUZ_SELECT_DEVICE. No endpoint lists them all.
+* Other services on the unit: UPnP MediaRenderer on 8050 (AVTransport, RenderingControl,
+  ContentDirectory, ConnectionManager, QPlay), AirPlay 7000, Cast 8008/8009/8443, and a
+  silent TCP 10001. No LED/IR/lights settings exist.
+* Security: no auth anywhere, and QPlay exposes `SetNetwork`. Keep the unit on an IoT VLAN.
+
 ## Gaps (what the official app does that we haven't mapped yet)
 
 Media-library browsing (UPnP servers), streaming-service browsing (TIDAL, Qobuz), saving
-presets, and the parameters of `queue/add`, `presets/rename` and `system/sources/<ID>`.
+presets, sleep-timer writes, the per-source list writes (rename, hide, tv_optimised), and the
+parameters of `queue/add` and `presets/rename`.
 Next step for those: capture the StreamMagic app's WebSocket traffic while using each feature.
 
 ## Sources

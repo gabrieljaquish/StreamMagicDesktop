@@ -29,6 +29,10 @@ export function createMockStreamer() {
     '/zone/audio': { volume_limit_percent: 100, balance: 0, tilt_eq: { enabled: false, intensity: 15 },
       user_eq: { enabled: false, bands: [80, 120, 315, 800, 2000, 5000, 8000].map((freq, index) => ({ index, freq, gain: 0, q: index === 0 || index === 6 ? 0.8 : 1.24, filter: index === 0 ? 'LOWSHELF' : index === 6 ? 'HIGHSHELF' : 'PEAKING' })) } },
     '/zone/audio/output': { outputs: [] },
+    '/system/network/state': { state: 'connected', type: 'wifi', name: 'Mock-IoT', ipv4: '127.0.0.1', internet: true, signal_bars: 3 },
+    '/system/sleep_timer': { active: false, duration: 0, remaining: 0, volume_ramp: 0, update_interval: 0 },
+    '/system/zones': { zones: [{ id: 'ZONE1', name: 'Zone1' }] },
+    '/queue/info': { total: 0, id_array_token: 0 },
     '/presets/list': { start: 1, end: 99, max_presets: 99, presettable: true, presets: [
       { id: 1, name: 'WBGO Jazz 88.3', type: 'Radio', class: 'stream.radio', state: 'OK', is_playing: false, airable_radio_id: 1001 },
       { id: 2, name: 'BBC Radio 3', type: 'Radio', class: 'stream.radio', state: 'OK', is_playing: false, airable_radio_id: 1002 },
@@ -86,20 +90,27 @@ export function createMockStreamer() {
       set('/zone/play_state', { state: 'play', position: 0, metadata: { title: p.name, station: p.name } });
       return ok(path);
     }
-    if (!(path in s)) return { path, type: 'response', result: 404, message: 'Not Found', params: {} };
+    if (!(path in s)) return { path, type: 'response', result: 404, message: 'Unknown path', params: { code: 13, message: 'Unknown path' } };
     if (writes.length === 0) return ok(path, s[path]);
     if (path === '/zone/state') {
       const z = s[path];
       if ('volume_percent' in p) p.volume_percent = Math.max(0, Math.min(100, Number(p.volume_percent)));
+      if ('volume_percent' in p || 'volume_step_change' in p) p.mute = false; // real device unmutes on volume change
       if ('volume_step_change' in p) { p.volume_percent = Math.max(0, Math.min(100, z.volume_percent + Number(p.volume_step_change))); delete p.volume_step_change; }
       if ('mute' in p) p.mute = p.mute === true || p.mute === 'true';
       if ('source' in p && !sources.some((x) => x.id === p.source)) return err(path, 112, "Invalid 'source' value");
+      if (p.source === 'HDMI1') set('/zone/now_playing', { state: 'NO_SIGNAL', source: { id: 'HDMI1', name: 'TV (eARC)' }, controls: [],
+        display: { line1: 'TV (eARC)', line2: 'ARC', format: 'No signal', mqa: 'none', playback_source: 'TV (eARC)', class: 'digital.arc' } });
+      else if (p.source) set('/zone/now_playing', { state: 'PLAYING', source: { id: p.source, name: p.source }, display: undefined });
     }
     if (path === '/system/power') {
       if ('power' in p) {
         const on = p.power === 'ON' || (p.power === 'toggle' && !s['/zone/state'].power);
         p.power = on ? 'ON' : 'NETWORK';
         set('/zone/state', { power: on, source: on ? 'SPOTIFY' : 'IDLE' });
+        set('/zone/now_playing', on
+          ? { state: 'PLAYING', source: { id: 'SPOTIFY', name: 'Spotify' }, prompt: undefined }
+          : { state: 'PROMPT', source: { id: 'IDLE', name: 'Standby' }, prompt: { name: 'STANDBY', text: 'Standby', text_locale: 'Standby' }, controls: [] });
         set('/zone/play_state', on ? { state: 'play' } : { state: 'not_ready' });
       }
     }
@@ -133,7 +144,8 @@ export function createMockStreamer() {
   const wss = new WebSocketServer({ server, path: '/smoip' });
   wss.on('connection', (ws) => {
     ws.on('message', (raw) => {
-      let m; try { m = JSON.parse(String(raw)); } catch { return; }
+      let m; try { m = JSON.parse(String(raw)); } catch { ws.send(JSON.stringify({ type: 'response', result: 400, message: 'Request Failed', params: { code: 2, message: 'Unable to parse request' } })); return; }
+      if (!m.path) { ws.send(JSON.stringify({ type: 'response', result: 404, message: 'Unknown path', params: { code: 12, message: 'Missing path' } })); return; }
       const r = handle(m.path, m.params, ws);
       if (r) ws.send(JSON.stringify(r));
     });

@@ -83,15 +83,18 @@ const fmt = (s?: number) => (s === undefined ? '--:--' : `${Math.floor(s / 60)}:
 
 function NowPlayingPanel({ client, state, host, run }: PanelProps & { host: string }) {
   const ps = state.playState;
+  const np = state.nowPlaying;
   const md = ps?.metadata ?? {};
-  const playing = ps?.state === 'play';
+  const playing = ps?.state === 'play' && np?.state !== 'PROMPT' && np?.state !== 'NO_SIGNAL';
   useTick(playing);
-  const controls = new Set(state.nowPlaying?.controls ?? []);
-  const can = (c: string) => controls.size === 0 || controls.has(c as never);
+  // When the device reports its allowed controls, follow them exactly (an empty list means none).
+  const controls = state.nowPlaying?.controls ? new Set<string>(state.nowPlaying.controls) : null;
+  const can = (c: string) => !controls || controls.has(c);
+  const idle = np?.state === 'PROMPT' || np?.state === 'NO_SIGNAL';
   const pos = client.livePosition();
   const dur = md.duration;
   const art = resolveArtUrl(host, md.art_url);
-  const source = state.sources.find((s) => s.id === state.zone?.source) ?? state.nowPlaying?.source;
+  const source = state.sources.find((s) => s.id === state.zone?.source) ?? np?.source;
   if (client.inStandby) {
     return (
       <section className="now standby">
@@ -111,11 +114,19 @@ function NowPlayingPanel({ client, state, host, run }: PanelProps & { host: stri
       <div className="art">{art ? <img src={art} alt="" /> : <div className="art-empty">♪</div>}</div>
       <div className="meta">
         <div className="muted small">{source?.name ?? state.zone?.source ?? ''}</div>
-        <h2>{md.title ?? md.name ?? state.nowPlaying?.prompt?.text ?? 'Nothing playing'}</h2>
-        <div className="artist">{[md.artist, md.album ?? md.station].filter(Boolean).join(' — ')}</div>
-        {quality && <div className="quality">{quality}</div>}
+        {np?.state === 'PROMPT' && np.prompt ? (
+          <><h2>{source?.name ?? ''}</h2><div className="prompt">{np.prompt.text}</div></>
+        ) : np?.state === 'NO_SIGNAL' ? (
+          <><h2>{np.display?.line1 ?? source?.name}</h2><div className="prompt">{np.display?.format ?? 'No signal'}</div></>
+        ) : (
+          <>
+            <h2>{md.title ?? md.name ?? 'Nothing playing'}</h2>
+            <div className="artist">{[md.artist, md.album ?? md.station].filter(Boolean).join(' — ')}</div>
+          </>
+        )}
+        {!idle && quality && <div className="quality">{quality}</div>}
 
-        {dur ? (
+        {!idle && dur ? (
           <div className="progress">
             <span>{fmt(pos)}</span>
             <CommitSlider min={0} max={dur} value={pos ?? 0} disabled={!can('seek')} onCommit={(v) => run(client.seek(v))} />
@@ -127,7 +138,8 @@ function NowPlayingPanel({ client, state, host, run }: PanelProps & { host: stri
           <button className={`icon ${ps?.mode_shuffle && ps.mode_shuffle !== 'off' ? 'on' : ''}`} disabled={!can('toggle_shuffle')}
             title="Shuffle" onClick={() => run(client.setShuffle('toggle'))}>⤮</button>
           <button className="icon" disabled={!can('track_previous')} title="Previous" onClick={() => run(client.previous())}>⏮</button>
-          <button className="icon big" title={playing ? 'Pause' : 'Play'} onClick={() => run(client.togglePlay())}>{playing ? '⏸' : '▶'}</button>
+          <button className="icon big" title={playing ? 'Pause' : 'Play'} disabled={!can('play_pause') && !can('play') && !can('pause')}
+            onClick={() => run(client.togglePlay())}>{playing ? '⏸' : '▶'}</button>
           <button className="icon" disabled={!can('track_next')} title="Next" onClick={() => run(client.next())}>⏭</button>
           <button className={`icon ${ps?.mode_repeat && ps.mode_repeat !== 'off' ? 'on' : ''}`} disabled={!can('toggle_repeat')}
             title={`Repeat: ${ps?.mode_repeat ?? 'off'}`} onClick={() => run(client.setRepeat('toggle'))}>{ps?.mode_repeat === 'one' ? '🔂' : '🔁'}</button>
@@ -217,6 +229,33 @@ function Settings({ client, state, run }: PanelProps) {
         <input type="checkbox" checked={!!z?.pre_amp_mode} onChange={(e) => run(client.setPreAmp(e.target.checked))} />
       </label>
 
+      {state.power && (
+        <>
+          <label className="setting">
+            <span>Standby mode <span className="muted small">(Eco turns the network off, so this app can't wake it)</span></span>
+            <select value={state.power.standby_mode ?? 'NETWORK'} onChange={(e) => run(client.setStandbyMode(e.target.value as 'ECO_MODE' | 'NETWORK'))}>
+              <option value="NETWORK">Network standby</option><option value="ECO_MODE">Eco</option>
+            </select>
+          </label>
+          <label className="setting">
+            <span>Auto power down</span>
+            <select value={String(state.power.auto_power_down ?? 1200)} onChange={(e) => run(client.setAutoPowerDown(Number(e.target.value)))}>
+              {[[0, 'Off'], [600, '10 min'], [1200, '20 min'], [1800, '30 min'], [3600, '1 hour'], [7200, '2 hours']]
+                .concat(state.power.auto_power_down !== undefined && ![0, 600, 1200, 1800, 3600, 7200].includes(state.power.auto_power_down)
+                  ? [[state.power.auto_power_down, `${Math.round(state.power.auto_power_down / 60)} min`]] : [])
+                .map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}
+            </select>
+          </label>
+        </>
+      )}
+
+      {a?.volume_limit_percent !== undefined && z?.pre_amp_mode && (
+        <label className="setting">
+          <span>Volume limit <span className="muted small">{a.volume_limit_percent}%</span></span>
+          <CommitSlider min={1} max={100} value={a.volume_limit_percent} onCommit={(v) => run(client.setVolumeLimit(v))} />
+        </label>
+      )}
+
       {state.display && (
         <label className="setting">
           <span>Display brightness</span>
@@ -278,7 +317,9 @@ function Settings({ client, state, run }: PanelProps) {
       {state.update?.update_available && <p className="notice">A firmware update is available. Install it from the StreamMagic app.</p>}
 
       <div className="about muted small">
-        {state.info?.model} · API {state.info?.api} · unit {state.info?.unit_id}
+        {state.info?.model} · API {state.info?.api}
+        {state.network?.ipv4 && <> · {state.network.ipv4} on {state.network.type === 'wifi' ? `Wi-Fi “${state.network.name}” (${state.network.signal_bars ?? '?'}/3 bars)` : 'Ethernet'}</>}
+        {state.network && !state.network.internet && <> · no internet</>}
       </div>
     </div>
   );

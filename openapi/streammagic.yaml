@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Cambridge Audio StreamMagic local control API (SMOIP)
-  version: 0.2.0
+  version: 0.3.0
   summary: Unofficial, community-derived description of the local API on StreamMagic streamers.
   description: |
     **Unofficial.** Cambridge Audio does not publish this API. This spec is assembled from
@@ -14,7 +14,37 @@ info:
     * `verified-spec`: also has a `/spec` on the device listing accepted values.
     * `seen-in-admin-ui`: the device's own web admin page sends it; not yet called by us.
     * `documented-by-client`: from aiostreammagic / community only.
-    Writes have not been exercised against the device yet.
+    * `verified-write`: also written and read back on the CXN100 SE (2026-12-18).
+
+    ## Behaviour notes from the live test
+    * **Origin header is required** on the WebSocket (`Origin: ws://<device>`); clients that
+      can't set it (e.g. Node's built-in WebSocket) are refused. Browsers send it themselves.
+    * Commands reply in 15 to 50 ms and the reply carries the full new state of the resource.
+    * **Setting the volume (absolute or step) also unmutes.**
+    * `volume_step_change: +1` at a low volume was observed not to move; `-1` did.
+    * `/zone/play_state/position` can push a counter unrelated to the track (e.g. 124609 with a
+      128 s track). Treat positions greater than the track duration as invalid.
+    * Over HTTP, 400 and 404 replies have empty bodies; the WebSocket gives error codes.
+
+    ## Error codes (WebSocket `params.code`)
+    | code | message | when |
+    |---|---|---|
+    | 2 | Unable to parse request | frame is not JSON |
+    | 12 | Missing path | no `path` |
+    | 13 | Unknown path | path doesn't exist (`result` 404) |
+    | 112 | Invalid '<param>' value | value rejected |
+    | 114 | '<param>' not available | e.g. `action`/`skip_track` with nothing playing |
+
+    ## Prompts
+    `/zone/now_playing` drives the on-screen state. `state` is `PROMPT` when the unit shows a
+    message (`prompt: {name, text, text_locale}`) and `NO_SIGNAL` on an input with no signal
+    (then a `display` object instead). Prompt names seen: `STANDBY`,
+    `SPOTIFY_READY_TO_PLAY`, `QOBUZ_SELECT_DEVICE` (text says to pick the device in the
+    Qobuz app). There's no endpoint that lists prompts; record now_playing per source to find more.
+
+    ## Security
+    No authentication on SMOIP, and the UPnP QPlay service exposes `SetNetwork`. Keep the
+    streamer on a trusted or IoT network segment.
 
     ## Transports
     The same resource tree ("SMOIP" paths) is reachable two ways, both on port 80, no auth:
@@ -39,11 +69,15 @@ info:
     zone/audio, zone/play_control and presets; other resources return 404.
 
     ## Discovery
-    There is **no** StreamMagic-specific mDNS service type. The CXN100 SE advertises
-    `<name>._http._tcp` on port 80 (TXT `path=/`), plus `_airplay`/`_raop` (7000),
-    `_spotify-connect` (80, `/spotify_zeroconf`) and `_googlecast` (8009); its UPnP
-    description is at `:8050/<udn>/description.xml`. To discover, browse `_http._tcp` and
-    keep hosts whose `GET /smoip/system/info` answers with a Cambridge model. This is why the
+    There is **no** StreamMagic-specific mDNS service type, and the instance name is the
+    user-chosen device name. The CXN100 SE advertises `<name>._http._tcp` on port 80
+    (TXT `path=/`); its `_airplay._tcp` TXT carries `manufacturer=Cambridge Audio` and
+    `model=CXN100 SE`, and `_googlecast._tcp` carries `md=Cambridge Audio CXN100`. Also open: plus `_airplay`/`_raop` (7000),
+    `_spotify-connect` (80, `/spotify_zeroconf`), Cast HTTP 8008 / TLS 8009 / 8443, TCP
+    10001 (silent, purpose unknown), and UPnP MediaRenderer on 8050
+    (`:8050/<udn>/description.xml`: AVTransport, RenderingControl, ConnectionManager,
+    ContentDirectory, QPlay). To discover, browse `_airplay._tcp`/`_http._tcp`, filter on
+    manufacturer, and confirm with `GET /smoip/system/info`. This is why the
     official app needs an mDNS reflector across VLANs; control is plain unicast.
 
     ## Generations
@@ -126,7 +160,7 @@ paths:
       operationId: getOrSetPower
       summary: Power state, standby mode and auto power-down
       description: 'Device returns e.g. `{"data":{"power":"NETWORK","standby_mode":"NETWORK","auto_power_down":1200}}`.'
-      x-verification: verified-spec
+      x-verification: verified-write
       parameters:
         - name: power
           in: query
@@ -150,7 +184,7 @@ paths:
       tags: [System]
       operationId: getOrSetDisplay
       summary: Front-panel display brightness
-      x-verification: verified-spec
+      x-verification: verified-write
       parameters:
         - name: brightness
           in: query
@@ -198,7 +232,8 @@ paths:
       summary: Source, power, volume, mute, pre-amp and control-bus state for a zone
       description: >
         Volume can only be set when Pre-Amp mode is on (or stepped when Control Bus is on).
-      x-verification: verified-spec
+        Any volume change also unmutes.
+      x-verification: verified-write
       parameters:
         - $ref: '#/components/parameters/Zone'
         - name: source
@@ -294,7 +329,7 @@ paths:
       description: >
         Send one control per call. Returns code 114 ("'skip_track' not available") when
         the current source doesn't support that control; check /zone/now_playing first.
-      x-verification: documented-by-client
+      x-verification: verified-write
       parameters:
         - $ref: '#/components/parameters/Zone'
         - name: match
@@ -328,7 +363,7 @@ paths:
       description: >
         Fields absent from the response are not supported on that model (the CXN100 is
         expected to support user EQ; balance applies to the internal pre-amp).
-      x-verification: verified-spec
+      x-verification: verified-write
       parameters:
         - $ref: '#/components/parameters/Zone'
         - name: user_eq
@@ -452,22 +487,42 @@ paths:
       tags: [System]
       operationId: getOrSetSourceSettings
       summary: Per-source settings (AirPlay, Cast, Roon, USB Audio)
-      description: The admin page reads and writes these; parameters still to be mapped.
-      x-verification: seen-in-admin-ui
+      description: |
+        Other source ids return 404. Current values on the CXN100 SE:
+        * AIRPLAY `{"readonly":false,"name":"Hi-Fi","password":null}`; writes `name`
+          (managed by Apple Home once paired)
+        * CAST `{"cast_setup_state":"enabled","tutorials_seen":true,"share_usage_data":false}`;
+          writes `accept_terms`, `share_usage_data`
+        * ROON `{"readonly":false,"dsd_mode_pcm":false}`; writes `dsd_mode_pcm`
+          (false = DoP, true = PCM)
+        * USB_AUDIO returns an empty body; writes `usb_audio_class` (1 or 2)
+      x-verification: verified-read
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, enum: [AIRPLAY, CAST, ROON, USB_AUDIO] }
+        - { name: name, in: query, description: AIRPLAY only, schema: { type: string } }
+        - { name: accept_terms, in: query, description: CAST only, schema: { type: boolean } }
+        - { name: share_usage_data, in: query, description: CAST only, schema: { type: boolean } }
+        - { name: dsd_mode_pcm, in: query, description: ROON only, schema: { type: boolean } }
+        - { name: usb_audio_class, in: query, description: USB_AUDIO only, schema: { type: integer, enum: [1, 2] } }
       responses:
         '200': { $ref: '#/components/responses/Generic' }
 
   /smoip/system/network:
     get:
       tags: [System]
-      operationId: getNetwork
+      operationId: getOrSetNetwork
       summary: Network connection and IP configuration
+      description: Write fields seen in the admin page. Changing these can take the unit off the network.
       x-verification: verified-read
+      x-danger: true
+      parameters:
+        - { name: dhcp, in: query, schema: { type: boolean } }
+        - { name: wireless_ssid, in: query, description: Hex-encoded SSID, schema: { type: string } }
+        - { name: wireless_encryption, in: query, schema: { type: string } }
+        - { name: wireless_key, in: query, schema: { type: string } }
       responses:
         '200':
           description: OK
@@ -483,12 +538,65 @@ paths:
     get:
       tags: [System]
       operationId: wirelessScan
-      summary: Wi-Fi networks (scan=true starts a scan)
-      x-verification: seen-in-admin-ui
+      summary: Current Wi-Fi link and nearby networks (scan=true rescans)
+      description: SSIDs are hex-encoded in `ssid`; `name` is the decoded SSID.
+      x-verification: verified-read
       parameters:
         - name: scan
           in: query
           schema: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/system/network/state:
+    get:
+      tags: [System]
+      operationId: getNetworkState
+      summary: Link state, internet reachability and Wi-Fi signal bars
+      x-verification: verified-read
+      responses:
+        '200':
+          description: 'e.g. {"data":{"state":"connected","type":"wifi","name":"<ssid>","ipv4":"10.0.20.12","ipv6":"fe80::...","internet":true,"signal_bars":3}}'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Body' }
+
+  /smoip/system/sleep_timer:
+    get:
+      tags: [System]
+      operationId: getSleepTimer
+      summary: Sleep timer status
+      description: 'Read shape `{"active":false,"duration":0,"remaining":0,"volume_ramp":0,"update_interval":0}`. Write parameters not yet mapped (the phone app sets it).'
+      x-verification: verified-read
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/system/zones:
+    get:
+      tags: [System]
+      operationId: getZones
+      summary: Zones on this unit
+      description: 'CXN100 SE: `{"zones":[{"id":"ZONE1","name":"Zone1"}]}`'
+      x-verification: verified-read
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+
+  /smoip/zone/messages:
+    get:
+      tags: [Zone]
+      operationId: getZoneMessages
+      summary: Exists (200) but returned an empty body; possibly a subscribe-only message channel
+      x-verification: verified-read
+      responses:
+        '200': { description: Empty body when idle }
+
+  /smoip/queue/info:
+    get:
+      tags: [Playback]
+      operationId: getQueueInfo
+      summary: Queue size and change token
+      description: '`{"total":0,"id_array_token":0}`'
+      x-verification: verified-read
       responses:
         '200': { $ref: '#/components/responses/Generic' }
 
@@ -777,7 +885,7 @@ components:
       type: object
       example: {"state":"PROMPT","source":{"id":"IDLE","name":"Standby"},"allow_apd":true,"listening_on":"Listening on Hi-Fi","prompt":{"name":"STANDBY","text":"Standby","text_locale":"Standby"},"controls":[]}
       properties:
-        state: { type: string, description: 'e.g. PROMPT when idle' }
+        state: { type: string, description: 'PROMPT (see prompt), NO_SIGNAL (see display), or a playback state' }
         source:
           type: object
           properties: { id: { type: string }, name: { type: string } }
@@ -785,7 +893,21 @@ components:
         listening_on: { type: string }
         prompt:
           type: object
-          properties: { name: { type: string }, text: { type: string }, text_locale: { type: string } }
+          properties:
+            name: { type: string, example: SPOTIFY_READY_TO_PLAY, description: 'Seen: STANDBY, SPOTIFY_READY_TO_PLAY, QOBUZ_SELECT_DEVICE' }
+            text: { type: string, example: "Press 'Play' to resume Spotify playback" }
+            text_locale: { type: string }
+        display:
+          type: object
+          description: Shown with NO_SIGNAL on digital inputs
+          example: {"line1":"TV (eARC)","line2":"ARC","format":"No signal","mqa":"none","playback_source":"TV (eARC)","class":"digital.arc"}
+          properties:
+            line1: { type: string }
+            line2: { type: string }
+            format: { type: string }
+            mqa: { type: string }
+            playback_source: { type: string }
+            class: { type: string }
         controls:
           type: array
           items: { $ref: '#/components/schemas/TransportControl' }
