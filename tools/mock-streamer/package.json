@@ -1,0 +1,10 @@
+{
+  "name": "@smd/mock-streamer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fake StreamMagic device for development and tests (HTTP + WebSocket SMOIP).",
+  "main": "mock.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

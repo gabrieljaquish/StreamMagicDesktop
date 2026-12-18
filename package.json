@@ -1,0 +1,20 @@
+{
+  "name": "streammagic-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*", "tools/*"],
+  "scripts": {
+    "build": "npm run build -w @smd/smoip-client && npm run build -w @smd/ui && npm run build -w @smd/relay",
+    "dev": "npm run dev -w @smd/ui",
+    "mock": "npm start -w @smd/mock-streamer",
+    "relay": "npm start -w @smd/relay",
+    "desktop:dev": "npm run tauri -w @smd/desktop -- dev",
+    "desktop:build": "npm run tauri -w @smd/desktop -- build",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

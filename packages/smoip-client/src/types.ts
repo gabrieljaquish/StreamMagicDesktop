@@ -1,0 +1,157 @@
+/** Types for the StreamMagic SMOIP API. Mirrors openapi/streammagic.yaml. */
+
+export type Zone = 'ZONE1';
+
+export interface Envelope<T = unknown> {
+  path: string;
+  type?: 'response' | 'update' | string;
+  result?: number;
+  message?: string;
+  params?: { data?: T; code?: number; message?: string; [k: string]: unknown };
+}
+
+export interface Info {
+  name: string;
+  model: string;
+  timezone?: string;
+  locale?: string;
+  udn?: string;
+  unit_id?: string;
+  api?: string;
+}
+
+export interface Source {
+  id: string;
+  name: string;
+  default_name?: string;
+  nameable?: boolean;
+  ui_selectable?: boolean;
+  description?: string;
+  description_locale?: string;
+  preferred_order?: number;
+}
+
+export type ControlBusMode = 'amplifier' | 'receiver' | 'off';
+export type StandbyMode = 'ECO_MODE' | 'NETWORK';
+export type DisplayBrightness = 'bright' | 'dim' | 'off' | 'none';
+
+export interface ZoneState {
+  source: string;
+  power: boolean;
+  pre_amp_mode?: boolean;
+  pre_amp_state?: boolean;
+  volume_step?: number;
+  volume_db?: number;
+  volume_percent?: number;
+  mute?: boolean;
+  audio_output?: string;
+  cbus?: ControlBusMode;
+  standby_mode?: StandbyMode;
+  auto_power_down?: number;
+}
+
+export interface TrackMetadata {
+  class?: string;
+  source?: string;
+  name?: string;
+  title?: string;
+  artist?: string;
+  album?: string;
+  station?: string;
+  art_url?: string;
+  duration?: number;
+  codec?: string;
+  encoding?: string;
+  sample_format?: string;
+  sample_rate?: number;
+  bitrate?: number;
+  lossless?: boolean;
+  mqa?: string;
+  signal?: boolean;
+  radio_id?: number;
+}
+
+export interface PlayState {
+  state: string;
+  presettable?: boolean;
+  position?: number;
+  mode_repeat?: string;
+  mode_shuffle?: string;
+  metadata?: TrackMetadata;
+}
+
+export type TransportControl =
+  | 'pause' | 'play' | 'play_pause' | 'toggle_shuffle' | 'toggle_repeat'
+  | 'track_next' | 'track_previous' | 'seek' | 'stop';
+
+export interface NowPlaying { controls?: TransportControl[] }
+
+export interface Output { id: string; name: string }
+export interface AudioOutput { outputs?: Output[] }
+export interface Display { brightness: DisplayBrightness }
+export interface Update { early_update?: boolean; update_available?: boolean; updating?: boolean }
+
+export interface Preset {
+  id: number;
+  name: string;
+  type?: string;
+  class?: string;
+  state?: string;
+  is_playing?: boolean;
+  art_url?: string;
+  airable_radio_id?: number;
+}
+
+export interface PresetList {
+  start?: number;
+  end?: number;
+  max_presets?: number;
+  presettable?: boolean;
+  presets?: Preset[];
+}
+
+export type EQFilter =
+  | 'PASSTHROUGH' | 'PEAKING' | 'LOWSHELF' | 'HIGHSHELF' | 'NOTCH' | 'HIGHPASS' | 'LOWPASS' | 'ALLPASS';
+
+export interface EQBand { index: number; filter?: EQFilter; freq?: number; gain?: number; q?: number }
+
+export interface Audio {
+  digital_filter?: string;
+  phase_invert?: boolean;
+  volume_limit_percent?: number;
+  balance?: number;
+  pipeline?: 'DSP' | 'DIRECT';
+  tilt_eq?: { enabled: boolean; intensity: number };
+  user_eq?: { enabled: boolean; bands?: EQBand[] };
+}
+
+/** Everything the client keeps in sync with the device. */
+export interface DeviceState {
+  info?: Info;
+  sources: Source[];
+  zone?: ZoneState;
+  playState?: PlayState;
+  /** Local time (ms) when playState.position was last reported. */
+  positionUpdatedAt?: number;
+  nowPlaying?: NowPlaying;
+  audio?: Audio;
+  audioOutput?: AudioOutput;
+  display?: Display;
+  update?: Update;
+  presets?: PresetList;
+}
+
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+
+/** EQ presets as shipped in the StreamMagic app (7 band gains, dB). */
+export const EQ_PRESETS: Record<string, number[]> = {
+  flat: [0, 0, 0, 0, 0, 0, 0],
+  bass_boost: [3, 3, 1, 0, -1, -0.5, -0.3],
+  bass_reduction: [-4.6, -1.8, -0.6, 0, 0.6, 0.4, 0],
+  voice_clarity: [-6, -3.4, 3, 3, 3, 2.2, -1.4],
+  treble_boost: [0, 0, 0, 0, 0.6, 1.8, 3],
+  treble_reduction: [0, 0, 0, 0, 0, -1.2, -4.2],
+  tv: [-1.9, -0.8, 1, 1, 0.8, 0, -0.8],
+  movie: [0, 1.4, -0.4, -2, -0.6, 0.6, 1.1],
+  gaming: [3, 3, 1, -1, -1, 0.6, -0.2],
+};

@@ -2,3 +2,5 @@ captures/
 __pycache__/
 node_modules/
 dist/
+target/
+*.tsbuildinfo
