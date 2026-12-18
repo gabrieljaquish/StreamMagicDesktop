@@ -14,6 +14,21 @@ An unofficial browser and desktop controller for Cambridge Audio Music Streamers
 ## Why?
 as of 2026, Cambridge only ships StreamMagic for iOS and Android platforms, however many of us work at a computer for a majority of the day.  The goal is to allow control of music streaming to the system from the desktop or the web. While many of the network streaming applications (Spotify, QOBuz, Tidal etc..) allow control in their native apps via various connect systems, the target for this is system control across all supported platforms.
 
+## Scope
+StreamSorcerer is a **thin client**. It controls the streamer and talks to the services that
+already hold your music: the streamer itself (Cambridge's API and its USB drive), network media
+servers (UPnP / DLNA, such as a NAS, Plex or Jellyfin), internet radio directories and, later,
+servers like Roon.
+
+* **In scope:** playback control, settings, and searching and browsing those sources live
+  through their own APIs.
+* **Stored locally:** only your app settings and a cache of what the sources returned, so lists
+  show quickly. Nothing is kept that can't be thrown away and fetched again.
+* **Out of scope:** anything that needs its own music database or a process that runs all the
+  time, such as scanning and tagging a music collection, metadata enrichment, play history or
+  multi-room grouping. That is a media server's job (Roon, a UPnP server, or a separate project
+  of our own), and StreamSorcerer would connect to it as one more source.
+
 ## Supported Systems
 This app should support any system that utilizes he StreamMagic Application for control.  However all testing was performed on a CXN100 SE.
 
