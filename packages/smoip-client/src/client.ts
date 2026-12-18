@@ -280,21 +280,44 @@ export class StreamMagicClient {
     return !!z && (z.power === false || z.source === 'IDLE');
   }
 
-  /** Current position in seconds, interpolated while playing. */
+  private lastResync = 0;
+
+  /**
+   * Current position in seconds, interpolated while playing.
+   * Two sources: now_playing.display.progress (right for streaming services, but not always pushed when the
+   * track changes) and play_state.position (pushed often, but sometimes a bogus counter). Use the freshest one
+   * that belongs to the current track and still fits inside it. If everything has run past the end of the
+   * track while playing, our copy is stale: ask the device again (at most every 5 s) and hide the position
+   * until it answers, rather than show a bar stuck at the end.
+   */
   livePosition(now = Date.now()): number | undefined {
     const ps = this.state.playState;
-    // Prefer now_playing.display.progress, which the device keeps correct for streaming services.
+    const playing = ps?.state === 'play';
+    const dur = ps?.metadata?.duration ?? this.state.nowPlaying?.display?.progress?.duration;
+    const since = (at?: number) => (playing && at ? Math.floor((now - at) / 1000) : 0);
     const prog = this.state.nowPlaying?.display?.progress;
-    if (prog?.position !== undefined && this.state.nowPlayingUpdatedAt) {
-      const base = prog.position + (ps?.state === 'play' ? Math.floor((now - this.state.nowPlayingUpdatedAt) / 1000) : 0);
-      return prog.duration ? Math.min(base, prog.duration) : base;
+    const candidates: { pos: number; at: number }[] = [];
+    if (prog?.position !== undefined && this.state.nowPlayingUpdatedAt &&
+        !(dur && prog.duration && Math.abs(prog.duration - dur) > 2)) { // progress from another track
+      candidates.push({ pos: prog.position + since(this.state.nowPlayingUpdatedAt), at: this.state.nowPlayingUpdatedAt });
     }
-    if (ps?.position === undefined) return undefined;
-    if (ps.metadata?.duration && ps.position > ps.metadata.duration + 2) return undefined;
-    if (ps.state !== 'play' || !this.state.positionUpdatedAt) return ps.position;
-    const pos = ps.position + Math.floor((now - this.state.positionUpdatedAt) / 1000);
-    const dur = ps.metadata?.duration;
-    return dur ? Math.min(pos, dur) : pos;
+    if (ps?.position !== undefined && !(dur && ps.position > dur + 2)) {
+      candidates.push({ pos: ps.position + since(this.state.positionUpdatedAt), at: this.state.positionUpdatedAt ?? 0 });
+    }
+    candidates.sort((x, y) => y.at - x.at);
+    const fits = candidates.find((c) => !dur || c.pos <= dur + 2);
+    if (!fits) {
+      if (candidates.length && playing) this.resyncPosition(now);
+      return undefined;
+    }
+    return dur ? Math.min(fits.pos, dur) : fits.pos;
+  }
+
+  /** Re-read play state and now playing, throttled; used when our position has gone stale. */
+  resyncPosition(now = Date.now()) {
+    if (!this.transport || now - this.lastResync < 5000) return;
+    this.lastResync = now;
+    for (const p of [PATHS.playState, PATHS.nowPlaying]) this.request(p).catch(() => {});
   }
 
   // ---------- commands ----------

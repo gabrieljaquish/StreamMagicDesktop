@@ -216,7 +216,11 @@ type Run = (p: Promise<unknown> | undefined) => void;
 function CommitSlider({ value, onCommit, ...rest }: { value: number; onCommit(v: number): void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const [drag, setDrag] = useState<number | null>(null);
   const commit = () => { if (drag !== null) { onCommit(drag); setDrag(null); } };
-  return <input type="range" {...rest} value={drag ?? value} onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />;
+  // --p drives the filled part of the track (CSS can't read a range's value).
+  const v = drag ?? value; const min = Number(rest.min ?? 0); const max = Number(rest.max ?? 100);
+  const p = max > min ? ((v - min) / (max - min)) * 100 : 0;
+  return <input type="range" {...rest} style={{ ...rest.style, ['--p' as string]: `${p}%` }} value={v}
+    onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />;
 }
 interface PanelProps { client: StreamMagicClient; state: DeviceState; run: Run }
 
@@ -314,7 +318,7 @@ function Seek({ value, max, disabled, onCommit }: { value: number; max: number; 
   const commit = () => { if (drag !== null) { onCommit(drag); setDrag(null); } };
   return (
     <input type="range" className="seek" aria-label="Position" min={0} max={max} value={v} disabled={disabled}
-      style={{ ['--p' as string]: `${(v / max) * 100}%` }}
+      style={{ ['--p' as string]: `${max > 0 ? Math.min(100, (v / max) * 100) : 0}%` }}
       onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
   );
 }

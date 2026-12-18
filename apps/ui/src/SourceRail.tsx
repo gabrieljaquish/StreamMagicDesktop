@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Source } from '@streamsorcerer/smoip-client';
 import { IconMore, sourceIcon } from './icons';
 import { moveSource } from './sourceOrder';
+import { BRAND_LOGOS, type BrandLogo } from './brands';
 
 const SEG_FIXED = 150; // width of each segment when there are only a few
 const SEG_MIN = 96;    // narrowest a segment may get before the rest go under "More"
@@ -84,8 +85,8 @@ export function SourceRail({ host, sources, active, onSelect }: {
               onDrop={(e) => { e.preventDefault(); dropAt(i); }}
               onKeyDown={(e) => onKey(e, id)}
               onClick={() => !on && onSelect(id)}>
-              <Icon size={22} />
-              <span className="rail-label">{s.name}</span>
+              {BRAND_LOGOS[s.id] ? <BrandMark logo={BRAND_LOGOS[s.id]} /> : <Icon size={22} />}
+              {BRAND_LOGOS[s.id]?.kind !== 'full' && <span className="rail-label">{railLabel(s.name)}</span>}
             </button>
           );
         })}
@@ -116,5 +117,21 @@ export function SourceRail({ host, sources, active, onSelect }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Short label for the strip: drop a trailing "Connect" ("TIDAL Connect" → "TIDAL"); the full name is in the tooltip. */
+export function railLabel(name: string) {
+  const short = name.replace(/\s+connect$/i, '').trim();
+  return short || name;
+}
+
+/** An official logo, unaltered: the white file on dark themes, the black file on light ones. */
+export function BrandMark({ logo }: { logo: BrandLogo }) {
+  return (
+    <span className={`brand-mark ${logo.kind}`} style={logo.kind === 'full' ? { ['--logo-h' as string]: `${logo.height}px` } : { height: logo.height }} aria-hidden>
+      <img className="on-dark" src={logo.dark} alt="" draggable={false} />
+      <img className="on-light" src={logo.light} alt="" draggable={false} />
+    </span>
   );
 }
