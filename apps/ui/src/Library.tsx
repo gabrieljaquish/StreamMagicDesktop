@@ -31,24 +31,29 @@ function Art({ url, kind, size }: { url?: string; kind: 'album' | 'artist' | 'so
 }
 
 /** A song list where clicking a row plays it and queues the rest of the list. */
-function TrackList({ tracks, api, run, numbered, showAlbum }: { tracks: SearchResult[]; api: SearchApi; run: Run; numbered?: boolean; showAlbum?: boolean }) {
+function TrackList({ tracks, api, run, numbered, showAlbum, albumArtist }: { tracks: SearchResult[]; api: SearchApi; run: Run; numbered?: boolean; showAlbum?: boolean; albumArtist?: string }) {
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [tracks]);
   if (!tracks.length) return <p className="muted">No songs.</p>;
   return (
     <div className="lib-tracks" role="list">
-      {tracks.slice(0, shown).map((t, i) => (
+      {tracks.slice(0, shown).map((t, i) => {
+        const artist = t.subtitle?.split(' · ')[0];
+        // On an album page, only name the artist on tracks by someone else (guests, compilations).
+        const sub = showAlbum ? t.subtitle : artist && artist !== albumArtist ? artist : undefined;
+        return (
         <button key={t.key} role="listitem" className="lib-track" title={`Play ${t.title}`} onClick={() => api.player && run(api.player.playList(tracks, i))}>
           <span className="lib-num muted">{numbered ? i + 1 : <Art url={t.artUrl} kind="song" size={32} />}</span>
           <span className="lib-main">
             <span className="lib-title">{t.title}</span>
-            {t.subtitle && <span className="muted small lib-sub">{showAlbum ? t.subtitle : t.subtitle.split(' · ')[0]}</span>}
+            {sub && <span className="muted small lib-sub">{sub}</span>}
           </span>
           <span className="muted small lib-q">{t.quality}</span>
           <span className="muted small lib-dur">{fmtTime(t.durationS)}</span>
           <span className="lib-play" aria-hidden><IconPlay size={12} /></span>
         </button>
-      ))}
+        );
+      })}
       {tracks.length > shown && <button className="link small" onClick={() => setShown(shown + PAGE)}>Show more ({tracks.length - shown} left)</button>}
     </div>
   );
@@ -96,7 +101,7 @@ function AlbumView({ album, src, api, run, onArtist }: { album: CatalogAlbum; sr
         </div>
       </div>
       {err && <p className="warn small">Couldn’t load the tracks: {err}</p>}
-      {tracks && <TrackList tracks={tracks} api={api} run={run} numbered />}
+      {tracks && <TrackList tracks={tracks} api={api} run={run} numbered albumArtist={album.artist} />}
     </div>
   );
 }

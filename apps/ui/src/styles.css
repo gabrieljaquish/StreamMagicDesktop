@@ -441,7 +441,7 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 @media (max-width: 720px) {
   .lib-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   .lib-track { grid-template-columns: 32px minmax(0, 1fr) 44px 16px; } .lib-q { display: none; }
-  .lib-filter { min-width: 0; flex: 1; }
+  .lib-filter { min-width: 0; flex: 1 1 100%; }
   .lib-album-head { flex-direction: column; align-items: flex-start; }
 }
 .lib-artist-link { padding-left: 0; padding-right: 0; font-size: 15px; }
