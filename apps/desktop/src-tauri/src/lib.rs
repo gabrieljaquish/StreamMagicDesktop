@@ -1,3 +1,5 @@
+mod media;
+
 use tauri::{Manager, WindowEvent};
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
@@ -12,6 +14,11 @@ use tauri::RunEvent;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_websocket::init())
+        .invoke_handler(tauri::generate_handler![media::media_update])
+        .setup(|app| {
+            media::init(app.handle());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {

@@ -3,6 +3,7 @@ import { resolveArtUrl, formatQuality, EQ_PRESETS, type Source, type StreamMagic
 import { useDevice, useRunner, useTick } from './useDevice';
 import { isTauri } from './transport';
 import { useTray, TRAY_TITLE_KEY } from './tray';
+import { useSystemMedia } from './media';
 
 const HOST_KEY = 'smd.host';
 
@@ -11,6 +12,7 @@ export function App() {
   const { client, state, status, error } = useDevice(host);
   const { run, toast } = useRunner();
   useTray(client, state, status === 'connected');
+  useSystemMedia(client, state, host);
   const [tab, setTab] = useState<'sources' | 'presets' | 'settings'>('presets');
 
   const connect = (h: string) => { localStorage.setItem(HOST_KEY, h); setHost(h); };
