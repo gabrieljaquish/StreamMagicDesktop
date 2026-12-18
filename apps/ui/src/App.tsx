@@ -34,7 +34,7 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [client]);
-  const [tab, setTab] = useState<'sources' | 'presets' | 'settings'>('presets');
+  const [tab, setTab] = useState<'sources' | 'presets' | 'settings'>('sources');
 
   const connect = (h: string) => { localStorage.setItem(HOST_KEY, h); setHost(h); };
   // Web app behind a relay pinned to one streamer: connect straight away.
@@ -67,7 +67,7 @@ export function App() {
       {client && <NowPlayingPanel client={client} state={state} host={host} run={run} />}
 
       <nav className="tabs">
-        {(['presets', 'sources', 'settings'] as const).map((t) => (
+        {(['sources', 'presets', 'settings'] as const).map((t) => (
           <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
       </nav>
