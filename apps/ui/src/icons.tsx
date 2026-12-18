@@ -54,8 +54,8 @@ export const IconWaves = make(<><path d="M2 7c.6.5 1.2 1 2.5 1C7 8 7 6 9.5 6c2.6
 export const IconVinyl = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="2" /><path d="M6 12a6 6 0 0 1 6-6" /><path d="M18 12a6 6 0 0 1-6 6" /></>);
 /** Coaxial digital input: an RCA plug with its centre pin. */
 export const IconCoax = make(<><path d="M12 22v-4" /><rect x="8" y="11" width="8" height="7" rx="1.5" /><path d="M10 14.5h4" /><path d="M9.5 11V6.5h5V11" /><path d="M12 6.5V2" /></>);
-/** Optical (TOSLINK) input: the chamfered square plug, with light coming out of it. */
-export const IconOptical = make(<><path d="M12 22v-4" /><rect x="7.5" y="11" width="9" height="7" rx="1.5" /><path d="M9 11V8l1.5-1.5h3L15 8v3" /><path d="M12 4.5V2" /><path d="m8.5 4 1 1" /><path d="m15.5 4-1 1" /></>);
+/** Optical (TOSLINK) input: an angled TOSLINK plug (pin, square ferrule, body, boot) with its cable. */
+export const IconOptical = make(<><g transform="translate(2.2 20.6) rotate(-35)"><path d="M0 0h1.8" /><rect x="1.8" y="-2.6" width="4.4" height="5.2" rx=".6" /><rect x="6.8" y="-4.2" width="9.6" height="8.4" rx="2" /><path d="M9.2 -4.2v8.4" /><path d="M16.4 -2.2h2.2a.9.9 0 0 1 .9.9v2.6a.9.9 0 0 1-.9.9h-2.2" /></g><path d="M18.2 9.4c1.7-1.2 3-3.2 3.2-7" /></>);
 /** Concentric rings (Roon Ready). */
 export const IconRings = make(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>);
 export const IconPhone = make(<><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></>);
