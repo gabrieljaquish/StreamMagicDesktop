@@ -38,3 +38,16 @@ README's Scope section.
 * Album art for USB tracks: the streamer's ContentDirectory gave none in the Dec 2026 probe.
 * Sorting options, a "recently added" view, genres, and a visible play queue.
 * Very large libraries (over 20,000 objects) are only partly indexed; Folders still shows all.
+
+## Being gentle with the streamer
+
+The streamer's own media server (the USB drive) is small. On 2026-12-18 a CXN100 SE restarted
+while the Library first read its drive (the app was sending up to four Browse requests at once,
+200 objects each, and loading cover art for every track row). The probe earlier that day also saw
+the drive remount during a read. So, for the streamer only:
+
+* one UPnP request at a time, 50 objects per page;
+* no per-track cover art in song lists (album covers only);
+* if the streamer rejects a file ("Invalid args") because it restarted or the drive was
+  replugged (new ids and paths, and the update counter can come back at the same number), the
+  app re-reads the drive once, finds the tracks by title, artist and album, and plays again.

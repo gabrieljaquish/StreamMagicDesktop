@@ -275,3 +275,33 @@ test('All music: of two copies of an album, the one with cover art is played', (
   assert.equal(album.provider.name, 'NAS');
   assert.deepEqual(album.alsoOn, ['USB']);
 });
+
+test('after the streamer restarts (same update counter, new file paths) play finds the tracks again', async (t) => {
+  const usb = createMockUpnp({ name: 'Hi-Fi', udn: 'streamer', search: false, renderer: true, library: usbLibrary(0) }); await usb.listen();
+  t.after(() => usb.close());
+  const net = makeNet();
+  const settings = normalizeSettings({ sources: { usb: true, local: false, radio: false } });
+  const lib = new SearchLibrary({ net, getSettings: () => settings, getStreamerDescriptionUrl: () => usb.descriptionUrl, getPresets: () => [] });
+  const player = new Player({ net, pollMs: 20, getStreamerDescriptionUrl: () => usb.descriptionUrl, contentDirectory: (id) => lib.contentDirectory(id), relocate: (x) => lib.relocate(x), streamer: { playRadioUrl: async () => {}, recallPreset: async () => {} } });
+  t.after(() => player.dispose());
+  const [src] = await lib.browseSources();
+  const album = (await src.provider.catalog()).albums[0];
+  usb.remount(usbLibrary(1), { restart: true });
+  await player.play(album.result);
+  assert.match(usb.av.uri, /usm1-0\.flac$/, 'played from the new path');
+  assert.match(usb.av.next, /usm1-1\.flac$/);
+  // A file that is really gone gives a clear message.
+  usb.remount([usbLibrary(2)[0]], { restart: true });
+  await assert.rejects(player.play(album.result), /no longer on that drive/);
+});
+
+test('the streamer’s own media server gets one request at a time', async (t) => {
+  const usb = createMockUpnp({ name: 'Hi-Fi', udn: 'streamer', search: false, renderer: true, library: usbLibrary() }); await usb.listen();
+  t.after(() => usb.close());
+  let inFlight = 0, most = 0;
+  const base = makeNet();
+  const net = { ...base, async fetchText(url, init) { inFlight++; most = Math.max(most, inFlight); try { return await base.fetchText(url, init); } finally { inFlight--; } } };
+  const p = new UpnpSearchProvider(net, await loadDevice(net, usb.descriptionUrl), 'usb');
+  await Promise.all([p.catalog(), p.search('loser', { limit: 5 }), p.browseFolder('0')]);
+  assert.equal(most, 1);
+});

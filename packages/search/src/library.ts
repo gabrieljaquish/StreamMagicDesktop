@@ -101,6 +101,12 @@ export class SearchLibrary {
     }));
   }
 
+  /** New URLs for tracks whose server re-numbered its files (see UpnpSearchProvider.relocate). */
+  async relocate(tracks: { url: string; didl: string; title: string }[]) {
+    const p = [...this.providersByUrl.values()].find((x) => tracks.some((t) => x.hasUrl(t.url)));
+    return p ? p.relocate(tracks) : undefined;
+  }
+
   /** ContentDirectory for a result's server, for playing albums and playlists. */
   async contentDirectory(udn: string) {
     for (const p of this.providersByUrl.values()) if (p.device.udn === udn) return p.contentDirectory;

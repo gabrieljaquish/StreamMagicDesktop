@@ -17,6 +17,8 @@ export interface PlayerOptions {
   streamer: StreamerControls;
   getStreamerDescriptionUrl(): string | undefined;
   contentDirectory(serverUdn: string): Promise<ContentDirectory | undefined>;
+  /** Find tracks again when the renderer rejects their URLs (the server re-numbered its files). */
+  relocate?(tracks: QueueTrack[]): Promise<QueueTrack[] | undefined>;
   pollMs?: number;
 }
 
@@ -97,11 +99,20 @@ export class Player {
     return this.avt.t;
   }
 
-  async playTracks(tracks: QueueTrack[], start: number) {
+  async playTracks(tracks: QueueTrack[], start: number, retried = false): Promise<void> {
     const avt = await this.transport();
     this.clearQueue();
     const first = tracks[start];
-    await avt.setUri(first.url, first.didl.startsWith('<DIDL') ? first.didl : didlWrap(first.didl));
+    try {
+      await avt.setUri(first.url, first.didl.startsWith('<DIDL') ? first.didl : didlWrap(first.didl));
+    } catch (e) {
+      // "Invalid args" / "resource not found": the file moved (drive replugged, streamer restarted).
+      if (retried || !this.o.relocate || !/invalid arg|not found|\b(402|714|716)\b/i.test(String((e as Error)?.message ?? e))) throw e;
+      const moved = await this.o.relocate(tracks);
+      const at = moved?.findIndex((t) => t.title === first.title) ?? -1;
+      if (!moved?.length || at < 0) throw new Error(`“${first.title}” is no longer on that drive or server`);
+      return this.playTracks(moved, at, true);
+    }
     await avt.play();
     this.queue = tracks.map((t) => ({ ...t, didl: t.didl.startsWith('<DIDL') ? t.didl : didlWrap(t.didl) }));
     this.index = start;
