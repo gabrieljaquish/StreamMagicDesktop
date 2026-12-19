@@ -152,22 +152,47 @@ export function formatResQuality(res: DidlObject['res']): string | undefined {
 }
 
 /** ContentDirectory client for one server. */
+export interface ContentDirectoryOptions {
+  /** Requests in flight at once. The streamer's own server is small: keep it at 1 there. */
+  maxConcurrent?: number;
+  /** Objects per Browse page. */
+  pageSize?: number;
+}
+
 export class ContentDirectory {
-  constructor(private net: Net, readonly svc: UpnpService) {}
+  private active = 0;
+  private waiting: (() => void)[] = [];
+  private readonly max: number;
+  readonly pageSize: number;
+
+  constructor(private net: Net, readonly svc: UpnpService, o: ContentDirectoryOptions = {}) {
+    this.max = Math.max(1, o.maxConcurrent ?? 6);
+    this.pageSize = Math.max(1, o.pageSize ?? 200);
+  }
+
+  /** Run one request, waiting for a slot so the server never sees more than `maxConcurrent`. */
+  private async slot<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.max) await new Promise<void>((r) => this.waiting.push(r));
+    this.active++;
+    try { return await fn(); } finally {
+      this.active--;
+      this.waiting.shift()?.();
+    }
+  }
 
   async searchCapabilities(signal?: AbortSignal): Promise<string[]> {
-    const r = await soap(this.net, this.svc, 'GetSearchCapabilities', {}, { timeoutMs: 4000, signal });
+    const r = await this.slot(() => soap(this.net, this.svc, 'GetSearchCapabilities', {}, { timeoutMs: 4000, signal }));
     return (r.SearchCaps ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   }
 
   async systemUpdateId(signal?: AbortSignal): Promise<string> {
-    return (await soap(this.net, this.svc, 'GetSystemUpdateID', {}, { timeoutMs: 4000, signal })).Id ?? '';
+    return (await this.slot(() => soap(this.net, this.svc, 'GetSystemUpdateID', {}, { timeoutMs: 4000, signal }))).Id ?? '';
   }
 
-  async browse(objectId: string, start = 0, count = 200, signal?: AbortSignal) {
-    const r = await soap(this.net, this.svc, 'Browse', {
+  async browse(objectId: string, start = 0, count = this.pageSize, signal?: AbortSignal) {
+    const r = await this.slot(() => soap(this.net, this.svc, 'Browse', {
       ObjectID: objectId, BrowseFlag: 'BrowseDirectChildren', Filter: '*', StartingIndex: start, RequestedCount: count, SortCriteria: '',
-    }, { signal });
+    }, { signal }));
     return { items: parseDidl(r.Result ?? ''), total: Number(r.TotalMatches) || 0, returned: Number(r.NumberReturned) || 0 };
   }
 
@@ -175,7 +200,7 @@ export class ContentDirectory {
   async browseAll(objectId: string, max = 2000, signal?: AbortSignal): Promise<DidlObject[]> {
     const out: DidlObject[] = [];
     for (let start = 0; out.length < max;) {
-      const page = await this.browse(objectId, start, Math.min(200, max - out.length), signal);
+      const page = await this.browse(objectId, start, Math.min(this.pageSize, max - out.length), signal);
       out.push(...page.items);
       start += page.returned || page.items.length;
       if (!page.items.length || start >= page.total) break;
@@ -184,9 +209,9 @@ export class ContentDirectory {
   }
 
   async search(containerId: string, criteria: string, count = 20, signal?: AbortSignal): Promise<DidlObject[]> {
-    const r = await soap(this.net, this.svc, 'Search', {
+    const r = await this.slot(() => soap(this.net, this.svc, 'Search', {
       ContainerID: containerId, SearchCriteria: criteria, Filter: '*', StartingIndex: 0, RequestedCount: count, SortCriteria: '',
-    }, { signal });
+    }, { signal }));
     return parseDidl(r.Result ?? '');
   }
 }

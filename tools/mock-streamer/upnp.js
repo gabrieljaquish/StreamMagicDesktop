@@ -126,7 +126,13 @@ export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = t
       }
       if (u.pathname === '/avt') {
         const svc = 'urn:schemas-upnp-org:service:AVTransport:1';
-        if (action === 'SetAVTransportURI') { av.uri = arg(body, 'CurrentURI'); av.next = ''; return reply(res, action, svc, {}); }
+        if (action === 'SetAVTransportURI') {
+          // Like the CXN100 SE: a file that is no longer on the drive is refused.
+          const uri = arg(body, 'CurrentURI');
+          const m = uri.startsWith(`${baseUrl}/media/`) && /\/media\/(.+)\.flac$/.exec(uri);
+          if (m && !library.some((o) => !o.container && (o.file ?? o.id) === m[1])) return fault(res, 402, 'Invalid args');
+          av.uri = uri; av.next = ''; return reply(res, action, svc, {});
+        }
         if (action === 'SetNextAVTransportURI') { av.next = arg(body, 'NextURI'); return reply(res, action, svc, {}); }
         if (action === 'Play') { av.state = 'PLAYING'; return reply(res, action, svc, {}); }
         if (action === 'Stop') { av.state = 'STOPPED'; return reply(res, action, svc, {}); }
@@ -140,8 +146,11 @@ export function createMockUpnp({ name = 'Mock NAS', udn = 'mock-nas', search = t
   return {
     server, calls, av,
     get library() { return library; },
-    /** Swap the library and bump SystemUpdateID, like a USB drive being replugged. */
-    remount(next) { library = next; countChildren(); updateId++; },
+    /**
+     * Swap the library, like a USB drive being replugged: SystemUpdateID goes up. With
+     * `restart`, it stays the same, as after the streamer reboots and its counter starts over.
+     */
+    remount(next, { restart = false } = {}) { library = next; countChildren(); if (!restart) updateId++; },
     /** Simulate the renderer moving on to the queued next track. */
     advance() { if (av.next) { av.uri = av.next; av.next = ''; } },
     get descriptionUrl() { return `${baseUrl}/description.xml`; },

@@ -20,7 +20,11 @@ function loadPref(): { source: string; view: View } {
   try { return { source: ALL, view: 'albums', ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') }; } catch { return { source: ALL, view: 'albums' }; }
 }
 
-const fmtTime = (s?: number) => s === undefined ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const fmtTime = (s?: number) => {
+  if (s === undefined) return '';
+  const t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function Art({ url, kind, size }: { url?: string; kind: 'album' | 'artist' | 'song' | 'folder' | 'playlist'; size?: number }) {
@@ -45,7 +49,7 @@ function TrackList({ tracks, api, run, numbered, showAlbum, albumArtist, showOri
         const sub = showAlbum ? t.subtitle : artist && artist !== albumArtist ? artist : undefined;
         return (
         <button key={t.key} role="listitem" className="lib-track" title={`Play ${t.title}`} onClick={() => api.player && run(api.player.playList(tracks, i))}>
-          <span className="lib-num muted">{numbered ? i + 1 : <Art url={t.artUrl} kind="song" size={32} />}</span>
+          <span className="lib-num muted">{numbered ? i + 1 : <Art kind="song" size={32} />}</span>
           <span className="lib-main">
             <span className="lib-title">{t.title}</span>
             {sub && <span className="muted small lib-sub">{sub}</span>}

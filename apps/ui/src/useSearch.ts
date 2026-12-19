@@ -45,6 +45,7 @@ export function useSearch(client: StreamMagicClient | null, state: DeviceState) 
     streamer: { playRadioUrl: (n, u) => client.playRadioUrl(n, u), recallPreset: (id) => client.recallPreset(id) },
     getStreamerDescriptionUrl: () => upnpRef.current,
     contentDirectory: (udn) => library.contentDirectory(udn),
+    relocate: (tracks) => library.relocate(tracks),
   }), [client, net, library]);
   useEffect(() => () => player?.dispose(), [player]);
 

@@ -1,6 +1,6 @@
 // Search a UPnP media server: a NAS or music server on the network, or the streamer's own
 // ContentDirectory (which lists a USB drive plugged into it, when there is one).
-import { ContentDirectory, CD, didlWrap, findService, formatResQuality, kindOf, parseDuration, type DidlObject, type UpnpDevice } from './upnp.js';
+import { ContentDirectory, CD, didlWrap, findService, formatResQuality, kindOf, parseDidl, parseDuration, type DidlObject, type UpnpDevice } from './upnp.js';
 import { matches, normalize } from './rank.js';
 import { throwIfAborted, type Net, type ResultKind, type SearchOptions, type SearchProvider, type SearchResult, type SourceId } from './types.js';
 
@@ -57,13 +57,18 @@ export class UpnpSearchProvider implements SearchProvider {
   readonly name: string;
   private cd: ContentDirectory;
   private caps?: Promise<string[]>;
-  private index?: { entries: IndexEntry[]; catalog: Catalog; updateId: string; checkedAt: number; complete: boolean };
+  private index?: { entries: IndexEntry[]; catalog: Catalog; urls: Set<string>; updateId: string; checkedAt: number; complete: boolean };
   private indexing?: Promise<void>;
+  private readonly gentle: boolean;
 
   constructor(private net: Net, readonly device: UpnpDevice, readonly source: SourceId = 'local', name?: string) {
     const svc = findService(device, CD);
     if (!svc) throw new Error(`${device.name} has no ContentDirectory`);
-    this.cd = new ContentDirectory(net, svc);
+    // The streamer's own media server (USB drive) is gentle-only: one request at a time, small
+    // pages. In testing on a CXN100 SE, a burst of parallel Browse calls was followed by the
+    // drive remounting and, once, the unit restarting.
+    this.gentle = source === 'usb';
+    this.cd = new ContentDirectory(net, svc, this.gentle ? { maxConcurrent: 1, pageSize: 50 } : {});
     this.id = `${source}:${device.udn}`;
     this.name = name ?? device.name;
   }
@@ -139,7 +144,7 @@ export class UpnpSearchProvider implements SearchProvider {
     const seenUrls = new Set<string>();
     let visited = 0;
     while (queue.length && visited < INDEX_MAX_OBJECTS) {
-      const batch = queue.splice(0, 4);
+      const batch = queue.splice(0, this.gentle ? 1 : 4);
       const pages = await Promise.all(batch.map((id) => this.cd.browseAll(id, 5000).catch(() => [] as DidlObject[])));
       for (const obj of pages.flat()) {
         const key = `${obj.container ? 'c' : 'i'}:${obj.id}`;
@@ -178,7 +183,7 @@ export class UpnpSearchProvider implements SearchProvider {
         .map((x) => x.result),
       complete: !queue.length,
     };
-    this.index = { entries, catalog, updateId, checkedAt: Date.now(), complete: !queue.length };
+    this.index = { entries, catalog, urls: seenUrls, updateId, checkedAt: Date.now(), complete: !queue.length };
   }
 
   private artistResult(a: CatalogArtist): SearchResult {
@@ -232,6 +237,32 @@ export class UpnpSearchProvider implements SearchProvider {
     }
     const all = [...artists].map(([k, a]) => ({ key: `${this.source}:${serverId}:artist:${k}`, name: a.name, songs: a.songs }));
     return { albums, artists: all, newArtists: all.filter((a) => !haveArtists.has(normalize(a.name))) };
+  }
+
+  /** Whether a file URL came from this server's current index. */
+  hasUrl(url: string) { return !!this.index?.urls.has(url); }
+
+  /**
+   * Find tracks again after their URLs went stale. A USB drive that is replugged, or a streamer
+   * that restarts, gives every file a new id and path, and the update counter can come back at
+   * the same number, so the old index looks current. Re-reads the server and matches each track
+   * by title, artist and album. Tracks no longer there are dropped.
+   */
+  async relocate(tracks: { url: string; didl: string; title: string }[]): Promise<{ url: string; didl: string; title: string }[]> {
+    this.index = undefined;
+    await this.ensureIndex();
+    const sig = (o: { title: string; artist?: string; album?: string }) => `${normalize(o.title)}|${normalize(o.artist ?? '')}|${normalize(o.album ?? '')}`;
+    const now = new Map<string, DidlObject>();
+    for (const e of this.index!.entries) {
+      if (e.kind !== 'song' || e.result.play.type !== 'upnp-item') continue;
+      const o = parseDidl(e.result.play.didl)[0];
+      if (o?.res?.url) now.set(sig(o), o);
+    }
+    return tracks.flatMap((t) => {
+      const old = parseDidl(t.didl)[0] ?? { title: t.title };
+      const hit = now.get(sig(old));
+      return hit ? [{ url: hit.res!.url, didl: didlWrap(hit.xml), title: hit.title }] : [];
+    });
   }
 
   /** The whole library by album, artist and song (walks the server once, like search). */
